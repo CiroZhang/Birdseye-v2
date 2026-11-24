@@ -136,6 +136,7 @@
           <button id="tTrail" class="on" title="Shuttle trail">trail</button>
           <button id="tFlight" title="Whole shuttle flight">flight path</button>
           <button id="tDrop" class="on" title="Shuttle height line and floor shadow">height</button>
+          <button id="tBody" title="Players as bodies, or the predicted joints">bodies</button>
           <span class="show" id="show" hidden>
             <button data-show="both" class="on" title="Student, with the teacher faded behind it">both</button>
             <button data-show="student" title="The student only (broadcast camera)">student</button>
@@ -161,7 +162,8 @@
         <p class="note" id="statNote">Median distance from the 3D result to the fixed side camera's sight-lines, a camera the network
           never sees. Lower is better.</p>
         <p class="note" id="dispNote">Shown for display: a light 3-frame smoothing, at each detected hit the hitter's arm eased so
-          the racket meets the shuttle, and a player who drops out of the detections held, faded, where last seen. The numbers above are from the network's raw output.</p>
+          the racket meets the shuttle, and a player who drops out of the detections held, faded, where last seen. With bodies on, an avatar
+          (Microsoft Rocketbox, MIT) wears the predicted joints; its face, gaze, hands and clothes are not predicted. The numbers above are from the network's raw output.</p>
       </div>
     </div>
   </div>
@@ -169,6 +171,9 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="body.js"></script>
 <script>
 (() => {
   "use strict";
@@ -327,7 +332,7 @@
     const fadeMats = [];  // the body's materials, faded while the player is held in place
     g.traverse((o) => { if (o.material && !fadeMats.includes(o.material)) fadeMats.push(o.material); });
     fadeMats.forEach((m) => { if (ghost) { m.opacity *= GHOST; m.depthWrite = false; } m.userData.op = m.opacity; });
-    return { g, bones, joints, head, rk, handle, shaft, ring, strings, fadeMats, held: null, css: "#" + color.toString(16).padStart(6, "0") };
+    return { g, bones, joints, head, rk, handle, shaft, ring, strings, fadeMats, held: null, body: null, color: ghost || grey ? 0xc3cad3 : color, ghost, css: "#" + color.toString(16).padStart(6, "0") };
   }
 
   const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpD = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
@@ -466,7 +471,21 @@
   let show = "both";  // teacher mode: both | student | teacher
   const video = $("video"), video2 = $("video2");
   function seekVideos() { const t = frame / D.fps; video.currentTime = t; video2.currentTime = t; }
-  const opts = { trail: true, flight: false, drop: true };
+  const opts = { trail: true, flight: false, drop: true, body: MODE === "student" && Q.body !== "0" };
+  let bodiesOK = null;  // null: not loaded yet; false: the model failed to load (bones are shown)
+  // give each solid player a body: the student alone, or the teacher alone (with both on screen: bones, to compare)
+  async function attachBodies() {
+    if (!opts.body || Gs || bodiesOK === false || typeof BirdseyeBody === "undefined") return;
+    try { await BirdseyeBody.ready(); bodiesOK = true; } catch (e) { bodiesOK = false; console.warn("player model", e); return; }
+    if (!opts.body || Gs) return;
+    P.forEach((pl, i) => {
+      if (pl.body || pl.ghost) return;
+      try { pl.body = BirdseyeBody.get(pl.color, A.players[i].j); } catch (e) { bodiesOK = false; console.warn("player model", e); return; }
+      pl.body.root.traverse((o) => o.layers.enable(DYN)); pl.g.add(pl.body.root); pl.held = null;
+    });
+    if (D) { const k = lastHit; setFrame(frame); lastHit = k; }
+  }
+  function dropBodies() { [...P, ...PG].forEach((pl) => { if (pl.body) { BirdseyeBody.free(pl.body); pl.body = null; pl.held = null; } }); }
 
   function lerp3(a, b, w) { return a && b ? [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w] : a || null; }
   function shAt(t, src) {
@@ -496,11 +515,14 @@
     if (held !== pl.held) {
       pl.held = held;
       pl.fadeMats.forEach((m) => { m.transparent = held || m.userData.op < 1; m.opacity = held ? 0.35 * m.userData.op : m.userData.op; m.needsUpdate = true; });
+      if (pl.body) pl.body.mats.forEach((m) => { m.transparent = held; m.opacity = held ? 0.35 : 1; m.needsUpdate = true; });
     }
     if (!f) return;
     for (let j = 0; j < 24; j++) J[j].copy(V(f[3*j], f[3*j+1], f[3*j+2]));
-    for (const m of pl.bones) placeBone(m, J[m.userData.a], J[m.userData.b], m.userData.r);
-    for (const m of pl.joints) m.position.copy(J[m.userData.j]);
+    const body = opts.body && pl.body;
+    for (const m of pl.bones) { placeBone(m, J[m.userData.a], J[m.userData.b], m.userData.r); if (body) m.visible = false; }
+    for (const m of pl.joints) { m.position.copy(J[m.userData.j]); m.visible = !body; }
+    pl.head.visible = !body;
     // head: along neck -> head joint, a little above it
     tmpD.subVectors(J[15], J[12]).normalize();
     pl.head.position.copy(J[15]).addScaledVector(tmpD, 0.06);
@@ -508,6 +530,13 @@
     // racket: grip at the wrist, head centre 0.47 m along u
     const r = racketFrame(data, t);
     pl.rk.visible = !!r;
+    if (body) {
+      const look = new THREE.Vector3(); let n = 0;  // the shuttle, averaged over a few frames
+      for (let k = -4; k <= 4; k++) { const q = t + k >= 0 && t + k < D.T - 1 ? shAt(t + k) : null; if (q) { look.add(V(q[0], q[1], q[2])); n++; } }
+      let grip = null;
+      if (r) { const g0 = V(r[0], r[1], r[2]); grip = { dir: V(r[3], r[4], r[5]).sub(g0).normalize(), right: g0.distanceTo(J[21]) <= g0.distanceTo(J[20]) }; }
+      pl.body.pose(J, n ? look.divideScalar(n) : null, grip);
+    }
     if (r) {
       const g = V(r[0], r[1], r[2]), h = V(r[3], r[4], r[5]);
       tmpD.subVectors(h, g); const len = tmpD.length(); const u = tmpD.clone().divideScalar(len || 1);
@@ -672,6 +701,8 @@
   $("speed").onchange = () => { for (const v of [video, video2]) v.playbackRate = parseFloat($("speed").value); };
   function toggle(id, key, fn) { $(id).onclick = () => { opts[key] = !opts[key]; $(id).classList.toggle("on", opts[key]); fn && fn(); setFrame(frame); }; }
   toggle("tTrail", "trail"); toggle("tFlight", "flight", buildFlight); toggle("tDrop", "drop");
+  toggle("tBody", "body", () => opts.body ? attachBodies() : dropBodies());
+  $("tBody").classList.toggle("on", opts.body);
   function seekFrom(ev) {
     const r = $("tl").getBoundingClientRect(); const x = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
     lastHit = 1e9; setFrame(x * (D.T - 1)); lastHit = Math.floor(frame); seekVideos();
@@ -689,7 +720,7 @@
   });
   video.addEventListener("ended", pause);
 
-  function clearPlayers() { [...P, ...PG].forEach((p) => scene.remove(p.g)); P = []; PG = []; }
+  function clearPlayers() { dropBodies(); [...P, ...PG].forEach((p) => scene.remove(p.g)); P = []; PG = []; }
   const team = (players, ghost, grey) => { let ni = 0, fi = 0;
     return players.map((p) => p.side === "near" ? makePlayer(ni++ ? 0xe09f3e : 0xc8553d, ghost, grey) : makePlayer(fi++ ? 0x6c5ba7 : 0x2b6c9e, ghost, grey)); };
   function pickSources() {
@@ -703,6 +734,8 @@
     pickSources();
     P = team(A.players, false, D.mode === "teacher" && show === "teacher");  // the teacher is always grey
     if (Gs) PG = team(Gs.players, true);
+    $("tBody").hidden = !!Gs;
+    attachBodies();
     $("legGhost").hidden = D.mode !== "teacher"; $("legUnsure").hidden = true;  // same legend in every view
     $("ticks").innerHTML = A.hits.map((h) => {
       const side = h.p >= 0 ? A.players[h.p].side : ""; return `<div class="hit ${side}" style="left:${(100 * h.f / (D.T - 1)).toFixed(3)}%"></div>`;
