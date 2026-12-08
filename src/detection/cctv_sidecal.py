@@ -1,5 +1,5 @@
 """Calibrate a session's fixed side camera once: the median of side-view frames sampled across the session's rallies
-(players and officials move, the court does not), fitted with the view-agnostic court-line fit (birdseye_v2.courtfit).
+(players and officials move, the court does not), fitted with the view-agnostic court-line fit (courtfit).
 
 Output: outputs/cctv/side_cam_<session>.json {cam, stats} + side_fit_<session>.jpg (overlay to check by eye)
 usage: python src/detection/cctv_sidecal.py <session>   (rallies under data/cctv/<session>/rallies, cut by cctv_rallies.py)"""
@@ -11,8 +11,8 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2 import courtfit as CF  # noqa: E402
-from birdseye_v2.court import draw_court  # noqa: E402
+import courtfit as CF  # noqa: E402
+from court import draw_court  # noqa: E402
 
 
 def main():

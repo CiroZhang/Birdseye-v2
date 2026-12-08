@@ -12,7 +12,7 @@ view from behind a baseline; side views (camera beyond the end of the net) fail.
   4. homography -> pinhole camera (focal length from the rotation constraints), physically checked
      (above the floor, court in front, sane focal length), refined on the mask with the net tape added
   5. the court is symmetric, so the solution is canonicalised: the camera is on the y < L/2 half
-     (and x < W/2 when it is beside the court) -- world frame as birdseye_v2.court
+     (and x < W/2 when it is beside the court) -- world frame as court
 
 calibrate(img) -> (Camera, stats) or (None, stats).
 """
@@ -23,7 +23,7 @@ import numpy as np
 
 from scipy.optimize import least_squares
 
-from .court import COURT_SEGMENTS, L, NET_Y, POST_H, W, Camera, court_line_points
+from court import COURT_SEGMENTS, L, NET_Y, POST_H, W, Camera, court_line_points
 
 XS = [0.0, 0.46, W / 2, W - 0.46, W]  # along-court (constant x) lines; W/2 = centre line (service courts only)
 YS = [0.0, 0.76, L / 2 - 1.98, L / 2 + 1.98, L - 0.76, L]  # across-court (constant y) lines

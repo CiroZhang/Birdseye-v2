@@ -1,4 +1,4 @@
-"""YOLOv8x-pose on every back-view clip -> outputs/pose/<match>/<rally>.npz (birdseye_v2.players).
+"""YOLOv8x-pose on every back-view clip -> outputs/pose/<match>/<rally>.npz (players).
 usage: python src/detection/run_pose.py BD12 BD13/Rally-4 ..."""
 import glob, os, sys, time
 
@@ -9,7 +9,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # 
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
 from ultralytics import YOLO
-from birdseye_v2.players import run_pose, save_pose
+from players import run_pose, save_pose
 
 VIDEOS = os.path.join(ROOT, "data", "videos")
 OUT = os.path.join(ROOT, "outputs", "pose")

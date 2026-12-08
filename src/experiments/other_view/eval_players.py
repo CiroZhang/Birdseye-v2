@@ -2,8 +2,8 @@
 
 GT: CSV player{1..4}x/y (top-view px, top clock) -> floor via the calibrated top camera.
 Prediction (back view only, back clock = top clock + sync offset):
-  raw      per-frame YOLOv8x-pose mid-ankle ray-cast to the floor (birdseye_v2.players.foot_point)
-  tracked  the viewer's tracked, gap-filled, smoothed feet (birdseye_v2.tracks)
+  raw      per-frame YOLOv8x-pose mid-ankle ray-cast to the floor (players.foot_point)
+  tracked  the viewer's tracked, gap-filled, smoothed feet (tracks)
 Per frame, GT and predicted players are matched one-to-one (Hungarian); an unmatched GT player
 counts as missed. Same matching idea as Birdseye v1's compute_doubles_final_error.py (0.8 m tolerance).
 usage: python src/experiments/other_view/eval_players.py BD12/Rally-1 ... | BD15 BD16 ...   -> outputs/eval/players_<tag>.json"""
@@ -17,10 +17,10 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2.court import Camera
-from birdseye_v2.footlock import stabilize
-from birdseye_v2.players import load_pose, players_3d
-from birdseye_v2.tracks import smooth_track, track_players
+from court import Camera
+from footlock import stabilize
+from players import load_pose, players_3d
+from tracks import smooth_track, track_players
 
 DRONE_CALIB = os.environ.get("DRONE_CALIB", "calib")  # back camera; the top camera (GT) is the same in both
 DRONE_VIMO = os.environ.get("DRONE_VIMO", "drone_vimo")
@@ -29,7 +29,7 @@ MAX_MATCH = 2.5  # m; a farther prediction is not this player
 # sits ~0.32 m up, which puts every method's players ~0.15 m toward the net. GT_H=0.32 ray-casts the clicks at that
 # height; the default 0 keeps the original floor-level GT (numbers comparable with earlier runs).
 GT_H = float(os.environ.get("GT_H", "0"))
-STABILIZE = os.environ.get("STABILIZE", "1") == "1"  # VIMO bodies through birdseye_v2.footlock.stabilize
+STABILIZE = os.environ.get("STABILIZE", "1") == "1"  # VIMO bodies through footlock.stabilize
 
 
 def gt_players(m, r, top):

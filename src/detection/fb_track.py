@@ -14,9 +14,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # 
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
 from ultralytics import YOLO
-from birdseye_v2.players import run_pose, save_pose
-from birdseye_v2.refine2d import refine_track
-from birdseye_v2.tracknet import detect, load_model, read_small_frames, write_csv
+from players import run_pose, save_pose
+from refine2d import refine_track
+from tracknet import detect, load_model, read_small_frames, write_csv
 
 # FB_SET=bench (FBBench clips), train (FineBadminton-20K rally clips, src/detection/fb20k_prep.py) or bfmd (BFMD singles rallies)
 FB_SET = os.environ.get("FB_SET", "bench")

@@ -26,8 +26,8 @@ __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "s
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "third_party"))
 os.environ.setdefault("OMP_NUM_THREADS", "1")
-from birdseye_v2.court import L, W, NET_Y, Camera  # noqa: E402
-from birdseye_v2.players import load_pose, ANKLE_H  # noqa: E402
+from court import L, W, NET_Y, Camera  # noqa: E402
+from players import load_pose, ANKLE_H  # noqa: E402
 import cctv_tri as CT  # noqa: E402
 
 OUT = os.path.join(ROOT, "outputs", "xview")
@@ -105,12 +105,12 @@ def score(side, sh, pl, shuttle=None, players=None):
 
 def baselines_one(uid):
     try:
-        from birdseye_v2 import shuttle3d as S3
+        import shuttle3d as S3
         S3.FPS = FPS
         import eval_shuttle as ES
         ES.FPS = FPS
-        from birdseye_v2.players import foot_point
-        from birdseye_v2.monotrack_fit import reconstruct as mt_reconstruct
+        from players import foot_point
+        from monotrack_fit import reconstruct as mt_reconstruct
         refs = side_refs(uid)
         if refs is None:
             return uid, {"error": "no side camera"}
@@ -176,10 +176,10 @@ def baselines_one(uid):
 
 
 def ft_one(uid):
-    """FreeTrack (birdseye_v2/freetrack_fit.py) with the same track, people and hits as MonoTrack in baselines_one."""
+    """FreeTrack (src/experiments/other_view/freetrack_fit.py) with the same track, people and hits as MonoTrack in baselines_one."""
     try:
-        from birdseye_v2 import shuttle3d as S3
-        from birdseye_v2 import freetrack_fit as FT
+        import shuttle3d as S3
+        import freetrack_fit as FT
         S3.FPS = FPS
         refs = side_refs(uid)
         if refs is None:

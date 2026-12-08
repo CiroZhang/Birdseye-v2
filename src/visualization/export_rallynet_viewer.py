@@ -11,10 +11,10 @@ import torch
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2 import rallynet as RN  # noqa: E402
-from birdseye_v2.court import NET_Y, Camera  # noqa: E402
-from birdseye_v2.players import load_rackets  # noqa: E402
-from birdseye_v2.tracks import RACKET_HEAD, RACKET_LEN  # noqa: E402
+import rallynet as RN  # noqa: E402
+from court import NET_Y, Camera  # noqa: E402
+from players import load_rackets  # noqa: E402
+from tracks import RACKET_HEAD, RACKET_LEN  # noqa: E402
 import train_rallynet as TR  # noqa: E402
 from export_viewer import norm_px, r3, write_clip  # noqa: E402
 

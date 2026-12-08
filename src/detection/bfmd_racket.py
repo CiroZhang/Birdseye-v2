@@ -1,6 +1,6 @@
 """YOLOv8x COCO 'tennis racket' (class 38) on every frame of the BFMD rally clips (as src/detection/run_racket.py for
 DroneData) -> outputs/bfmd/<RACKET_DIR>/<uid>.npz (counts per frame + boxes xyxy,conf; load with
-birdseye_v2.players.load_rackets). Clip frame i = 30 fps rally frame i.
+players.load_rackets). Clip frame i = 30 fps rally frame i.
 usage: python src/detection/bfmd_racket.py [uid ...]   (env FB_SET=bfmd|bench, IMGSZ=1280, RACKET_DIR=racket; skips finished clips)"""
 import glob, os, sys, time
 

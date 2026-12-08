@@ -13,7 +13,7 @@ import os
 import numpy as np
 from scipy.optimize import least_squares
 
-from . import shuttle3d as S3
+import shuttle3d as S3
 
 SIG_PX = 3.0      # px, soft-L1 scale of the reprojection residuals
 SIG_CONT = 0.05   # m, consecutive flights meet at the hit

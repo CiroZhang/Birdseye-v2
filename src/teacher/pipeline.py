@@ -12,8 +12,8 @@ optional racket boxes, optional known hit times. Steps:
 """
 import numpy as np
 
-from .players import players_3d, racket_anchor
-from .shuttle3d import (FPS, clean_track, detect_hits, fit_rally, hand_candidates, landing_frame,
+from players import players_3d, racket_anchor
+from shuttle3d import (FPS, clean_track, detect_hits, fit_rally, hand_candidates, landing_frame,
                         merge_explained, near_player_px, segment_shots, split_unexplained)
 
 SEG_RMS = 16.0  # px, split/merge threshold (dev sweep: plateau from 12)
@@ -61,8 +61,8 @@ def reconstruct_rally(cam, frames, px, poses, hits=None, rackets=None, hit_model
     lf = landing_frame(frames, px)
     if detected:
         f_c, p_c = clean_track(frames, px, [lf - 1] if lf is not None else [frames[-1]])
-        if hit_model is not None:  # learned detector (birdseye_v2.hitclf, tools/train_hitclf.py)
-            from .hitclf import detect_hits_learned
+        if hit_model is not None:  # learned detector (hitclf, tools/train_hitclf.py)
+            from hitclf import detect_hits_learned
             hits = detect_hits_learned(hit_model["model"], hit_model["threshold"], cam, f_c, p_c, poses)
         else:
             hits = list(detect_hits(f_c, p_c, cam=cam, poses=poses))

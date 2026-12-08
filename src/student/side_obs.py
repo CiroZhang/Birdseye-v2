@@ -18,9 +18,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # 
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
 import cctv_tri as CT  # noqa: E402
-from birdseye_v2 import rallynet as RN  # noqa: E402
-from birdseye_v2.players import foot_point  # noqa: E402
-from birdseye_v2.rally_obs import MAX_R  # noqa: E402
+import rallynet as RN  # noqa: E402
+from players import foot_point  # noqa: E402
+from rally_obs import MAX_R  # noqa: E402
 
 OUT = os.path.join(ROOT, "outputs", "cctv_side", "student_obs")
 MATCH = float(os.environ.get("SO_MATCH", "1.0"))  # m

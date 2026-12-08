@@ -83,7 +83,7 @@ def person_feats(P0, P1):
 def mv_tracks(uid, T):
     """multi-camera tracks as (foot (T,4,2), TV keypoint rays (T,4,17,3), their confidences (T,4,17)) in slot layout"""
     import mv_people as MP
-    from birdseye_v2.court import Camera
+    from court import Camera
     m = np.load(f"{ROOT}/outputs/cctv/mv_track/{uid}.npz"); K = int(m["K"]); n = min(T, len(m["foot"]))
     foot = np.full((T, 4, 2), np.nan); foot[:n, :K] = m["foot"][:n]
     kd = np.zeros((T, 4, 17, 3)); kc = np.zeros((T, 4, 17))

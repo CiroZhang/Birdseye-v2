@@ -42,10 +42,10 @@ _pt.parse_chunks = parse_chunks
 sys.modules["lib.pipeline"] = types.ModuleType("lib.pipeline")
 sys.modules["lib.pipeline.tools"] = _pt
 
-from birdseye_v2 import camtrack
-from birdseye_v2.broadcast import native_frames
-from birdseye_v2.court import NET_Y, Camera
-from birdseye_v2.players import ANKLE_H, load_pose, players_3d
+import camtrack
+from broadcast import native_frames
+from court import NET_Y, Camera
+from players import ANKLE_H, load_pose, players_3d
 
 FB_SET = os.environ.get("FB_SET", "bench")
 CLIPS = os.path.join(ROOT, "data", *{"bench": ("fbbench", "hf_video_clips_qa"), "train": ("fb20k", "clips"),
@@ -212,7 +212,7 @@ def nominal_camera(size=(1280, 720)):
     """Typical BWF broadcast camera (from a well-calibrated FBBench clip, video_000651): ~13.6 m behind
     the near baseline, 5.5 m up, f ~ 2000 px. Used when a clip's own calibration is not trusted; only
     the rotation matters for v1's pelvis-relative features."""
-    from birdseye_v2.court import init_from_corners
+    from court import init_from_corners
     return init_from_corners([(219, 645), (1062, 648), (866, 278), (414, 278)], size, 2000.0)
 
 
@@ -375,7 +375,7 @@ def main():
         video = os.path.join(CLIPS, uid + ".mp4")
         keep = native_frames(video, os.path.join(OUT, "native", uid + ".json"))
         ctp = os.path.join(OUT, "camtrack", uid + ".json")
-        cams = None  # per native frame (birdseye_v2/camtrack.py): cuts, close-ups, other court cameras, pans
+        cams = None  # per native frame (src/detection/camtrack.py): cuts, close-ups, other court cameras, pans
         if CAMTRACK and os.path.exists(ctp):
             vc = cv2.VideoCapture(video)
             raw = camtrack.load(ctp, (int(vc.get(cv2.CAP_PROP_FRAME_WIDTH)), int(vc.get(cv2.CAP_PROP_FRAME_HEIGHT))))

@@ -1,4 +1,4 @@
-"""RallyNet: one model from 2D detections (as camera rays, birdseye_v2.rally_obs) to the rally in 3D -- players'
+"""RallyNet: one model from 2D detections (as camera rays, rally_obs) to the rally in 3D -- players'
 skeletons, the shuttle, rackets and hits -- trained without 3D labels.
 
 Tokens: per frame, one per player slot, one for the shuttle, one per racket box. Players enter as their keypoint
@@ -25,7 +25,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .court import L, W
+from court import L, W
 
 P, R, J = 4, 4, 17
 G = 9.81
@@ -45,7 +45,7 @@ FRAC = [0.186, 0.146, 0.186, 0.146, 0.245, 0.246, 0.245, 0.246, 0.259, 0.191, 0.
 
 # ------------------------------------------------------------------ features
 def _fill_smooth(v, sigma=3.0, max_gap=30):
-    from .tracks import _fill, _smooth
+    from tracks import _fill, _smooth
     return _smooth(_fill(np.arange(len(v)), v, max_gap=max_gap, hold=10), sigma)
 
 
@@ -77,7 +77,7 @@ def featurize(o):
         X = C[:, None] + lam[..., None] * d
         rel = X - foot3[:, None]
         rel[kc[:, p] <= 0] = np.nan
-        from .tracks import _fill
+        from tracks import _fill
         for j in range(J):  # short gaps: interpolate the joint's offset from the feet
             rel[:, j] = _fill(np.arange(T), rel[:, j], max_gap=30, hold=10)
         X0[:, p] = np.nan_to_num(rel, nan=0.0)
@@ -249,13 +249,13 @@ _PRIOR = None
 
 
 def prior(dev):
-    """The frozen pose prior (birdseye_v2.poseprior, trained on our two-drone poses), or None."""
+    """The frozen pose prior (poseprior, trained on our two-drone poses), or None."""
     global _PRIOR
     import os
     if _PRIOR is None:
         path = os.path.join(os.path.dirname(__file__), "..", "..", "outputs", "rallynet", os.environ.get("PRIOR_FILE", "poseprior.pt"))
         if os.environ.get("PRIOR", "1") == "1" and os.path.exists(path):
-            from .poseprior import PosePrior
+            from poseprior import PosePrior
             _PRIOR = PosePrior().to(dev)
             _PRIOR.load_state_dict(torch.load(path, map_location=dev))
             _PRIOR.eval()

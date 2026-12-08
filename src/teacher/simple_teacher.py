@@ -22,7 +22,7 @@ from scipy.optimize import linear_sum_assignment
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 pass  # paths set with ROOT
-from birdseye_v2.players import load_pose, foot_point, ANKLE_H  # noqa: E402
+from players import load_pose, foot_point, ANKLE_H  # noqa: E402
 
 OUT = os.path.join(ROOT, "outputs", "cctv", os.environ.get("ST_DIR", "simple_teacher"))
 OBS = os.path.join(ROOT, "outputs", "rally_obs", "cctv")
@@ -82,7 +82,7 @@ def place(rel, target, w):
 
 def players(uid):
     import cctv_tri as CT
-    from birdseye_v2.court import Camera
+    from court import Camera
     o = np.load(os.path.join(OBS, uid + ".npz"))
     C, kd, kc, foot = o["C"], o["kp_dir"], o["kp_conf"], o["foot"]
     T, P = kc.shape[:2]
@@ -189,7 +189,7 @@ def shuttle(uid):
     onto the two-camera triangulated points and the broadcast rays in between."""
     from scipy.optimize import least_squares
     from scipy.signal import find_peaks
-    from birdseye_v2 import shuttle3d as S3
+    import shuttle3d as S3
     o = np.load(os.path.join(OBS, uid + ".npz"))
     C, sd, sv = o["C"], o["sh_dir"], o["sh_vis"] > 0
     fps = float(np.asarray(o["fps"]).reshape(-1)[0]) if "fps" in o.files else 25.0
@@ -312,7 +312,7 @@ def shuttle_joint(uid):
     cameras and the side camera checked that shot's depth across the flight."""
     from scipy.optimize import least_squares
     from scipy.sparse import lil_matrix
-    from birdseye_v2 import shuttle3d as S3
+    import shuttle3d as S3
     from xview_eval import side_refs
     from scipy.spatial.transform import Rotation
     import cv2
@@ -422,7 +422,7 @@ def shuttle_joint(uid):
     src = os.environ.get("ST_PCAM", "none")  # close-up shuttle: none | self (player-based calibration) | old
     n_pc = 0
     if src != "none":  # second pass: each close-up frame's streak nearest to where the flight projects becomes a ray
-        from birdseye_v2.court import Camera
+        from court import Camera
         for vw in ("p1", "p2"):
             sp_ = os.path.join(ROOT, "outputs", "cctv_" + vw, "shuttle_streak_m", uid + ".json")
             if src == "self":
@@ -512,7 +512,7 @@ def racket(uid, hand_only=False):
     shuttle's contact point. Short gaps are bridged, the direction lightly smoothed.
     Output outputs/cctv/simple_teacher/<uid>_racket.npz: grip, head (T,P,3), hand (P,) 1 = right."""
     import cctv_tri as CT
-    from birdseye_v2.court import Camera
+    from court import Camera
     from scipy.spatial.transform import Rotation
     import cv2
     o = np.load(os.path.join(OBS, uid + ".npz"))

@@ -20,8 +20,8 @@ __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "s
 pass  # paths set with ROOT
 os.environ.setdefault("FB_SET", "cctv")
 import fb_vimo as FV  # noqa: E402  (TRAM on sys.path, inference helpers)
-from birdseye_v2.court import Camera, NET_Y  # noqa: E402
-from birdseye_v2.players import load_pose  # noqa: E402
+from court import Camera, NET_Y  # noqa: E402
+from players import load_pose  # noqa: E402
 from scipy.spatial.transform import Rotation  # noqa: E402
 
 CLIPS = os.environ.get("VC_CLIPS", "D:/BirdsBench/cctv")

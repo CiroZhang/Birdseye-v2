@@ -19,9 +19,9 @@ anchors_at(t) -> [{"hand": 3D, "side": 0|1, "px": image distance}] (eval_shuttle
 import numpy as np
 from scipy.optimize import least_squares
 
-from .court import NET_Y, POST_H, L
-from .hitclf import _candidates
-from .shuttle3d import FPS, N_GRID, _ray_point, landing_frame, rest_point, simulate
+from court import NET_Y, POST_H, L
+from hitclf import _candidates
+from shuttle3d import FPS, N_GRID, _ray_point, landing_frame, rest_point, simulate
 
 LAMBDA = 8.0  # cost per hit (in units of 0.5 * squared normalised residual)
 MAX_FLIGHT = 100  # frames; longest flight considered (a high clear / lift is ~2 s = 60 frames)

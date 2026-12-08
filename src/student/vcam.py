@@ -12,9 +12,9 @@ shuttle dropped at random and in bursts, everything outside the image unseen. No
 import cv2
 import numpy as np
 
-from .court import L, W, Camera
-from .players import foot_point
-from .rally_obs import MAX_R
+from court import L, W, Camera
+from players import foot_point
+from rally_obs import MAX_R
 
 # COCO-17 body joints from SMPL-24 (the face is built from the SMPL head and shoulders below)
 _SMPL_OF = {5: 16, 6: 17, 7: 18, 8: 19, 9: 20, 10: 21, 11: 1, 12: 2, 13: 4, 14: 5, 15: 7, 16: 8}

@@ -1,7 +1,7 @@
 """VIMO (TRAM) bodies for every player of a DroneData rally (back view only), for the player ablation
 against the YOLO-pose lifting (outputs/ablation/players_yolo_ankle012/).
 
-Players: tracked identities from birdseye_v2.tracks (doubles: up to 4), box = keypoint extent per frame.
+Players: tracked identities from tracks (doubles: up to 4), box = keypoint extent per frame.
 VIMO with our calibrated back camera (frames and camera at half resolution, 1920x1080), joints to world,
 then Birdseye v1's ground correction at ankle height (players.ANKLE_H). Cached-backbone fast path.
 Output: outputs/drone_vimo/<match>/<rally>.npz  {joints: (P,T,24,3) world, NaN = missing}
@@ -14,9 +14,9 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 import fb_vimo as FV  # noqa: E402  (TRAM import shims, fast_inference, ground_correct)
 from fb_vimo import MAX_GAP, fill_box_gaps  # noqa: E402
-from birdseye_v2.court import Camera  # noqa: E402
-from birdseye_v2.players import load_pose  # noqa: E402
-from birdseye_v2.tracks import smooth_track, track_players  # noqa: E402
+from court import Camera  # noqa: E402
+from players import load_pose  # noqa: E402
+from tracks import smooth_track, track_players  # noqa: E402
 
 ROOT = FV.ROOT
 HALF = 0.5

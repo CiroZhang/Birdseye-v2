@@ -7,7 +7,7 @@ For each rally with GT (src/detection/build_gt.py) + back-view pose (src/detecti
   methods:
     v1        Birdseye v1 per-shot fit (third_party/birdseye_v1, verbatim) with hitter/receiver
               hand anchors from the same lifted pose
-    v2        joint rally fit (birdseye_v2.shuttle3d.RallyFit)
+    v2        joint rally fit (shuttle3d.RallyFit)
     v2-nocont / v2-nonet / v2-nohand / v2-l2   ablations
   error: at every GT point (top frame f -> back time f+offset), Euclidean / ground-plane /
          height error in metres.
@@ -26,12 +26,12 @@ __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "s
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "third_party"))
 from birdseye_v1 import shuttle_physics as v1
-from birdseye_v2.court import NET_Y, POST_H, Camera
-from birdseye_v2.footlock import stabilize
-from birdseye_v2.players import load_pose, load_rackets, players_3d, racket_anchor
-from birdseye_v2.twoview import kink_time
-from birdseye_v2.hitclf import detect_hits_learned
-from birdseye_v2.shuttle3d import (FPS, RallyFit, clean_track, detect_hits, fit_rally, hand_candidates,
+from court import NET_Y, POST_H, Camera
+from footlock import stabilize
+from players import load_pose, load_rackets, players_3d, racket_anchor
+from twoview import kink_time
+from hitclf import detect_hits_learned
+from shuttle3d import (FPS, RallyFit, clean_track, detect_hits, fit_rally, hand_candidates,
                                    landing_frame, merge_explained, near_player_px, segment_shots,
                                    split_unexplained)
 
@@ -148,7 +148,7 @@ METHODS = {
     "v2": {"use_net": False},
     "v2-net": {},
     "v2-land": {"use_net": False, "land": True},
-    "v2-land-net": {"land": True},  # = birdseye_v2.pipeline
+    "v2-land-net": {"land": True},  # = pipeline
     "v2-ln-h03": {"land": True, "sigma_hand": 0.3},
     "v2-ln-h015": {"land": True, "sigma_hand": 0.15},
     "v2-kink": {"use_net": False, "kink": True},
@@ -187,8 +187,8 @@ def eval_rally(m, r, hit_mode, only=None):
     seg_info = None
     if hit_mode == "oracle":
         hits = list(gt_hits)
-    elif hit_mode == "joint":  # hits chosen jointly with the flights (birdseye_v2.rallyseg)
-        from birdseye_v2 import rallyseg
+    elif hit_mode == "joint":  # hits chosen jointly with the flights (rallyseg)
+        import rallyseg
         lf = landing_frame(frames, px)
         frames, px = clean_track(frames, px, [lf - 1] if lf is not None else [frames[-1]])
         seg_info = rallyseg.segment(cam, frames, px, lambda t: hand_cands_for(cam, poses, frames, px, t, max_px=1e9),
@@ -243,9 +243,9 @@ def eval_rally(m, r, hit_mode, only=None):
     t0 = time.time()
     if only is None or "v1" in only:
         preds["v1"] = fit_v1(cam, frames, px, shots, hands)(gt_t)
-    if only is not None and "mt" in only:  # MonoTrack's per-shot fit (birdseye_v2/monotrack_fit.py), same inputs
-        from birdseye_v2.monotrack_fit import reconstruct as mt_reconstruct
-        from birdseye_v2.players import foot_point
+    if only is not None and "mt" in only:  # MonoTrack's per-shot fit (src/experiments/other_view/monotrack_fit.py), same inputs
+        from monotrack_fit import reconstruct as mt_reconstruct
+        from players import foot_point
 
         def foot_at(f):  # the player nearest the shuttle at frame f (MonoTrack: the hitter's / receiver's base)
             f = int(round(f))
@@ -260,8 +260,8 @@ def eval_rally(m, r, hit_mode, only=None):
             return None if best is None else foot_point(cam, best)
         mt_hits = [int(round(a)) for a, _ in shots] + [int(round(shots[-1][1]))]
         preds["mt"] = mt_reconstruct(cam, frames, px, mt_hits, foot_at, FPS)(gt_t)
-    if only is not None and "ft" in only:  # FreeTrack's plane back-projection (birdseye_v2/freetrack_fit.py), same hits
-        from birdseye_v2 import freetrack_fit as FT
+    if only is not None and "ft" in only:  # FreeTrack's plane back-projection (src/experiments/other_view/freetrack_fit.py), same hits
+        import freetrack_fit as FT
         ft_hits = [int(round(a)) for a, _ in shots] + [int(round(shots[-1][1]))]
         preds["ft"] = FT.reconstruct(cam, frames, px, ft_hits, poses)(gt_t)
     for name, kw in METHODS.items():

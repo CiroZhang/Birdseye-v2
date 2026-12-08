@@ -25,7 +25,7 @@ import numpy as np
 from numba import njit
 from scipy.optimize import least_squares
 
-from .court import L, NET_Y, POST_H
+from court import L, NET_Y, POST_H
 
 G = np.array([0.0, 0.0, -9.81])
 V_TERM = 6.4  # m/s; measured from 3D two-view GT (tools/calibrate_drag.py: median 6.38, IQR 6.22-6.53)
@@ -200,7 +200,7 @@ NET_REST = float(os.environ.get("NET_REST", "0"))  # > 0: also try a rally endin
 def net_rest(cam, frames, px, lf, still=5.0):
     """Where a shuttle at rest hangs if it ended in the net: its still pixel's ray where it meets the net plane, when
     that is below the tape and between the posts (the floor point behind it would be seen through the net). Else None."""
-    from .court import W
+    from court import W
     frames, px = np.asarray(frames, float), np.asarray(px, float)
     i0 = int(np.searchsorted(frames, lf))
     td = i0

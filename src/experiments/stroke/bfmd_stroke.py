@@ -100,8 +100,8 @@ def append_points(r, side, pts):
 def add_racket(dataset):
     """Append each side's racket head (T,1,3) to its own _rel/_vel, in place."""
     from fb_full_example import HEAD_R, rackets
-    from birdseye_v2.court import Camera
-    from birdseye_v2.players import load_rackets
+    from court import Camera
+    from players import load_rackets
     sd = SRC["sd"]
     joints_by_match, n_seen, n_all = {}, 0, 0
     for tag, r in dataset["rallies"].items():
@@ -167,9 +167,9 @@ def video_size(uid):
 
 def frame_cams(uid, n):
     """The clip camera, or per frame (list, None = no court view) from <out>/camtrack/<uid>.json when present
-    (birdseye_v2/camtrack.py). None when the clip has no calibration."""
-    from birdseye_v2 import camtrack
-    from birdseye_v2.court import Camera
+    (src/detection/camtrack.py). None when the clip has no calibration."""
+    import camtrack
+    from court import Camera
     p = os.path.join(SRC["out"], "calib_bc", uid + ".json")
     c = json.load(open(p)).get("cam") if os.path.exists(p) else None
     cam = Camera.from_dict(c) if c else None
@@ -213,7 +213,7 @@ def add_shuttle2d(dataset):
 
 def add_shuttle(dataset):
     """Append the shuttle's two ray points to every rally's top/bottom _rel (T,24,3)->(T,26,3) and _vel, in place."""
-    from birdseye_v2.court import Camera
+    from court import Camera
     sd = SRC["sd"]
     by_match = {}
     for tag in dataset["rallies"]:

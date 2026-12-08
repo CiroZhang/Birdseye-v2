@@ -1,4 +1,4 @@
-"""Run the two-view physics teacher (birdseye_v2/teacher_dense.py) over the CCTV training rallies.
+"""Run the two-view physics teacher (src/teacher/teacher_dense.py) over the CCTV training rallies.
 
 Each rally: the TV and fixed side camera's refined shuttle tracks on the TV frame clock (side frame = TV frame + the
 session's shift, src/detection/cctv_tri.py), the triangulated points as initial guesses.
@@ -19,8 +19,8 @@ FPS = 25.0
 
 def load(uid):
     """-> (Views on the TV frame clock, triangulated points (n,4), player context for the teacher's priors)."""
-    from birdseye_v2.court import Camera
-    from birdseye_v2 import teacher as TE, shuttle3d as S3
+    from court import Camera
+    import teacher as TE, shuttle3d as S3
     import cctv_tri as CT
     S3.FPS = FPS
     tri = json.load(open(os.path.join(ROOT, "outputs", "cctv", "tri", uid + ".json")))
@@ -123,7 +123,7 @@ STATIC_DT = 8
 def _static(rows, C, k1):
     """Per row, per peak: True where the peak's world direction recurs far apart in time -- a fixed thing in the hall
     (umpire, ad board corner), not a shuttle. A fixed point + a moving TV ray makes a smooth fake 3D track otherwise."""
-    from birdseye_v2.teacher_dense import ObsCams
+    from teacher_dense import ObsCams
     T, D, owner = [], [], []
     for r, (t, pk, R, f) in enumerate(rows):
         _, d = ObsCams(np.repeat(R[None], len(pk), 0), np.full(len(pk), f), C, k1).rays(pk)
@@ -149,7 +149,7 @@ MAX_MISS = 2
 def _seeded_tracks(rows, C, k1, tri):
     """Player-camera shuttle tracks in direction space, started only from peaks that agree with the two-view (TV+side)
     shuttle and followed frame to frame by constant angular velocity -> {row index: peak index}."""
-    from birdseye_v2.teacher_dense import ObsCams
+    from teacher_dense import ObsCams
     static = _static(rows, C, k1)
     T = np.array([r[0] for r in rows])
     dirs = []
@@ -198,8 +198,8 @@ def add_pcams(V, tri, cand):
     """Views with the player cameras as extra (per-frame posed) views: their shuttle tracks seeded where the TV and
     side camera triangulate and followed into the stretches the side camera cannot see (_seeded_tracks). Where a track
     point's ray meets a TV ray (GAP), the meeting point joins the initial guesses. -> (V4, tri4, leftovers)."""
-    from birdseye_v2.teacher import Views
-    from birdseye_v2.teacher_dense import ObsCams
+    from teacher import Views
+    from teacher_dense import ObsCams
     det = [{int(round(f)): p for f, p in zip(V.frames[j], V.px[j])} for j in range(2)]
 
     def ref_ray(j, t):
@@ -239,8 +239,8 @@ def add_pcams(V, tri, cand):
 
 def self_pass(V4, out, left):
     """Second pass: player-camera detections close to the teacher's own path (frames no other view saw)."""
-    from birdseye_v2.teacher import Views
-    from birdseye_v2.teacher_dense import ObsCams, positions
+    from teacher import Views
+    from teacher_dense import ObsCams, positions
     cams, frames, px = list(V4.cams), list(V4.frames), list(V4.px)
     n = 0
     for v, (rest, C, k1) in left.items():
@@ -272,8 +272,8 @@ def guided_pass(V, out, cand):
     the teacher's own depth interval (+- G_SDK sd) -- a short segment in each player camera. Peaks on that segment
     whose rays meet the TV ray (G_GAP), not fixed hall objects (_static), chained into smooth tracks (_tracks)
     -> (Views with them added, tri points to add, count)."""
-    from birdseye_v2.teacher import Views
-    from birdseye_v2.teacher_dense import ObsCams, positions, confidence
+    from teacher import Views
+    from teacher_dense import ObsCams, positions, confidence
     fr = np.asarray(out["frames"]); sd = np.interp
     tvp = {int(round(f)): p for f, p in zip(V.frames[0], V.px[0])}
     side = set(np.round(V.frames[1]).astype(int).tolist()) if len(V.frames) > 1 else set()
@@ -329,7 +329,7 @@ def guided_pass(V, out, cand):
 def teach_all(V, tri, cand):
     """The teacher with every view: TV + side, then player-camera detections searched where it is unsure (guided_pass),
     then solved again with them."""
-    from birdseye_v2 import teacher_dense as TE
+    import teacher_dense as TE
     out = TE.teach(V, tri)
     if not cand:
         return out, {"pcam_guided": 0}
@@ -343,7 +343,7 @@ def teach_all(V, tri, cand):
 
 
 def one(uid):
-    from birdseye_v2 import teacher_dense as TE
+    import teacher_dense as TE
     dst = os.path.join(OUT, uid + ".json")
     if os.path.exists(dst):
         return uid, "done"

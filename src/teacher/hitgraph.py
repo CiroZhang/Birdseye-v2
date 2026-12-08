@@ -15,7 +15,7 @@ import os
 
 import numpy as np
 
-from birdseye_v2 import teacher_dense as TE
+import teacher_dense as TE
 
 STRIDE = int(os.environ.get("T_HG_STRIDE", "3"))       # candidate hit frames every STRIDE frames (the solve refines)
 DMIN, DMAX = int(os.environ.get("T_HG_DMIN", "8")), int(os.environ.get("T_HG_DMAX", "80"))  # frames between two hits

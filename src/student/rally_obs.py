@@ -1,5 +1,5 @@
 """The only interface between the 2D detectors and the 3D model: one rally's detections as camera rays in the
-court frame (birdseye_v2.court), so the model never sees pixels or which way the camera looks.
+court frame (court), so the model never sees pixels or which way the camera looks.
 
 Inputs (all per video frame): a camera (one Camera, or a list with None where no court is in view), YOLO-pose
 people (k,17,3), TrackNet shuttle detections (frames, px), YOLO racket boxes (k,5).
@@ -16,8 +16,8 @@ obs(...) -> dict of arrays, T = frames, P = player slots (tracked identities, up
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from .court import L, W
-from .players import foot_point
+from court import L, W
+from players import foot_point
 
 MAX_P = 4
 MAX_R = 4

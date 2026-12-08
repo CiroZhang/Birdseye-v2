@@ -1,7 +1,7 @@
 """Real 3D badminton poses from DroneData's two drones (dev matches BD12-14 only; the test matches are never
 used): YOLOv8x-pose in the back view (outputs/pose) and the top view (outputs/pose_top), synced by the shuttle
 offset of the GT file (back clock = top clock + offset), people matched by where they stand, every joint seen in
-both views triangulated (birdseye_v2.twoview.triangulate_px). Seen from straight above, left and right limbs are
+both views triangulated (twoview.triangulate_px). Seen from straight above, left and right limbs are
 easily swapped, so the top skeleton is tried both ways and the one that reprojects better is kept.
 
 Output: outputs/pose3d/<match>/<rally>.npz  {frames (N,), J (N,17,3) court frame m, NaN = rejected}
@@ -33,9 +33,9 @@ def ground_top(cam, kp):
 
 def run(mr):
     from scipy.optimize import linear_sum_assignment
-    from birdseye_v2.court import Camera
-    from birdseye_v2.players import foot_point, load_pose
-    from birdseye_v2.twoview import triangulate_px
+    from court import Camera
+    from players import foot_point, load_pose
+    from twoview import triangulate_px
     m, r = mr.split("/")
     dst = os.path.join(OUT, m, r + ".npz")
     if os.path.exists(dst):

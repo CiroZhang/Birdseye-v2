@@ -11,7 +11,7 @@ Confidence: the Laplace approximation of the fit (inverse Gauss-Newton Hessian) 
 deviation; frames above CONF_SIGMA are not labels (the student does not learn from what the teacher cannot see).
 Hits: where the velocity along the court reverses, in the stretches the teacher is sure of (hits_of).
 
-Interface as birdseye_v2.teacher: teach(V, tri) -> dict, positions(out, t), confidence(out, t).
+Interface as teacher: teach(V, tri) -> dict, positions(out, t), confidence(out, t).
 """
 import os
 
@@ -247,12 +247,12 @@ def teach(V, tri=None):
 
 
 def _teach_global(V, tri, v_term):
-    """T_GLOBAL=1: also solved from the hit-graph chain (birdseye_v2.hitgraph); the lower final cost is kept (same
+    """T_GLOBAL=1: also solved from the hit-graph chain (hitgraph); the lower final cost is kept (same
     objective, so the cost decides)."""
     o = _teach(V, tri, v_term)
     if os.environ.get("T_GLOBAL", "0") != "1":
         return o
-    from birdseye_v2 import hitgraph
+    import hitgraph
     allf = np.concatenate(V.frames)
     fr = np.arange(np.floor(allf.min()), np.ceil(allf.max()) + 1)
     ch = hitgraph.chain(V, fr, 9.81 / v_term ** 2, DV_SPARSE if DV_SPARSE > 0 else float(os.environ.get("T_HG_SIG", "0.5")))
@@ -379,7 +379,7 @@ def confidence(out, t, thr=None):
 # The dense solve above only proposes hit candidates (its velocity jumps); the chain below is the model: flights of
 # gravity + drag joined at hits with sub-frame times, each hit within a player's reach, hits the data does not need
 # removed (Occam: a hit stays if removing it costs more than PRUNE).
-from . import shuttle3d as S3
+import shuttle3d as S3
 
 SIG_CONT = 0.01   # m, a flight ends where the next starts
 SIG_REACH = 0.10  # m

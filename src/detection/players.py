@@ -76,7 +76,7 @@ def lift_at_depth(cam, uv, foot_xy):
 def players_3d(cam, kps, court_margin=1.5, min_score=0.3):
     """Per person in a frame: dict(foot=(x,y), wrists=[3D...]) for people standing on/near the
     court (rejects the adjacent court, spectators, line judges)."""
-    from .court import L, W
+    from court import L, W
 
     out = []
     for kp in kps:

@@ -14,12 +14,12 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2.court import NET_Y, Camera
-from birdseye_v2.footlock import stabilize
-from birdseye_v2.pipeline import rally_summary, reconstruct_rally
-from birdseye_v2.players import lift_at_depth, load_pose, load_rackets, players_3d
+from court import NET_Y, Camera
+from footlock import stabilize
+from pipeline import rally_summary, reconstruct_rally
+from players import lift_at_depth, load_pose, load_rackets, players_3d
 from eval_players import gt_players, match_err
-from birdseye_v2.tracks import RACKET_HEAD, RACKET_LEN, _fill, rackets_for_tracks, smooth_track, track_players
+from tracks import RACKET_HEAD, RACKET_LEN, _fill, rackets_for_tracks, smooth_track, track_players
 
 OUT = os.path.join(ROOT, "outputs", os.environ.get("VIEWER_OUT", "viewer"))
 CALIB = os.environ.get("DRONE_CALIB", "calib")  # calib_bc: BirdsCourt back camera (src/detection/drone_birdscourt.py)
@@ -81,11 +81,11 @@ def export(mr, hit_model):
     off = g["sync"]["offset"]
     cam = Camera.from_dict(json.load(open(os.path.join(ROOT, "outputs", CALIB, m, r + ".json")))["back"])
     VJ = np.load(os.path.join(ROOT, "outputs", DRONE_VIMO, m, r + ".npz"))["joints"] if BODY == "vimo" else None
-    if VJ is not None:  # smooth ground path + planted feet pinned (birdseye_v2.footlock)
+    if VJ is not None:  # smooth ground path + planted feet pinned (footlock)
         VJ = np.stack([stabilize(J) for J in VJ])
     if VJ is not None:  # hand anchors from the VIMO bodies, as in src/experiments/other_view/eval_shuttle.py ANCHOR=vimo
         import eval_shuttle as ES
-        from birdseye_v2 import pipeline as PL
+        import pipeline as PL
         ES.VIMO_J = VJ
         PL._candidates = lambda c, po, fr, px, t, rackets=None: ES.hand_cands_for(c, po, fr, px, t, max_px=1e9, rackets=rackets)
     poses = load_pose(os.path.join(ROOT, "outputs", "pose", m, r + ".npz"))

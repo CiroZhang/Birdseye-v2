@@ -25,7 +25,7 @@ from scipy.spatial.transform import Rotation
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 pass  # paths set with ROOT
-from birdseye_v2.players import load_pose  # noqa: E402
+from players import load_pose  # noqa: E402
 
 W_, H_ = 864, 486
 CX, CY = W_ / 2, H_ / 2
@@ -181,7 +181,7 @@ def rally(view, uid):
 def check(view, uid):
     """Independent check on frames both calibrations have: project the court's line points with each and count how
     much lands on painted white lines (the player fit never saw the lines)."""
-    from birdseye_v2.courtfit import line_mask, model_points
+    from courtfit import line_mask, model_points
     a = np.load(os.path.join(ROOT, "outputs", "cctv_" + view, "selfcal", uid + ".npz"))
     b = np.load(os.path.join(ROOT, "outputs", "cctv_" + view, "pcam", "calib", uid + ".npz"))
     cap = cv2.VideoCapture(os.path.join(ROOT, "data", "cctv", "clips_" + view, uid + ".mp4"))

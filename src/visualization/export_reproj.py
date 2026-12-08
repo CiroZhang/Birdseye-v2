@@ -19,9 +19,9 @@ os.environ.setdefault("XTOP", "1")
 os.environ.setdefault("DRONE_CALIB", "calib_bc")
 import imageio_ffmpeg  # noqa: E402
 
-from birdseye_v2.court import Camera  # noqa: E402
-import birdseye_v2.monotrack_fit as MTF  # noqa: E402
-import birdseye_v2.freetrack_fit as FTF  # noqa: E402
+from court import Camera  # noqa: E402
+import monotrack_fit as MTF  # noqa: E402
+import freetrack_fit as FTF  # noqa: E402
 
 CLIPS = os.environ.get("CCTV_CLIPS", "D:/BirdsBench/cctv")  # data/cctv points at a moved share
 SMPL_ANK = (7, 8)

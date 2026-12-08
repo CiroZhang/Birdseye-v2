@@ -68,7 +68,7 @@ def cameras(uid):
     import cctv_teach as CTE
     import cctv_tri as CT
     import pcam_calib as PC
-    from birdseye_v2.court import Camera
+    from court import Camera
     tv = Camera.from_dict(json.load(open(os.path.join(ROOT, "outputs", "cctv", "calib_bc", uid + ".json")))["cam"])
     side, sh = CT.side_camera(uid)
     out = []
@@ -258,7 +258,7 @@ def close_pose(uid, s, vfr, Jw, root):
     rotated so its torso matches the broadcast torso (the close-up camera's per-frame rotation and VIMO's front/back
     guess do not move the body). A close-up frame falls between two TV frames: one-frame gaps take the neighbours'
     mean."""
-    from birdseye_v2.players import load_pose
+    from players import load_pose
     Lb = Jw - root[:, None]
     m = np.load(os.path.join(ROOT, "outputs", "cctv", "mv_track", uid + ".npz"))
     K, foot = int(m["K"]), m["foot"]

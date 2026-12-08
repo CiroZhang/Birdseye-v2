@@ -1,4 +1,4 @@
-"""Train RallyNet (birdseye_v2/rallynet.py) on broadcast rallies without 3D labels; evaluate on DroneData against
+"""Train RallyNet (src/student/rallynet.py) on broadcast rallies without 3D labels; evaluate on DroneData against
 two-view ground truth with the demo's metrics (src/visualization/export_viewer.py): player position vs the top-view
 annotations, shuttle 3D error, labelled hits recovered within 3 frames.
 
@@ -13,7 +13,7 @@ from torch.utils.data import DataLoader, Dataset
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2 import rallynet as RN  # noqa: E402
+import rallynet as RN  # noqa: E402
 
 OBS = os.path.join(ROOT, "outputs", "rally_obs")
 OUT = os.path.join(ROOT, "outputs", "rallynet")
@@ -24,19 +24,19 @@ EVAL_EVERY = int(os.environ.get("EVAL_EVERY", "5000"))
 BATCH = int(os.environ.get("BATCH", "12"))
 SETS = os.environ.get("SETS", "bfmd+fb+fb20k").split("+")
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
-ARCH = os.environ.get("ARCH", "rallynet")  # rallynet | rallyphys (birdseye_v2/rallyphys.py)
+ARCH = os.environ.get("ARCH", "rallynet")  # rallynet | rallyphys (src/student/rallyphys.py)
 
 
 def new_model():
     if ARCH == "rallyphys":
-        from birdseye_v2 import rallyphys
+        import rallyphys
         return rallyphys.RallyPhys().to(DEV)
     return RN.RallyNet().to(DEV)
 
 
 def model_losses(out, b):
     if ARCH == "rallyphys":
-        from birdseye_v2 import rallyphys
+        import rallyphys
         return rallyphys.losses(out, b)
     return RN.losses(out, b)
 
@@ -67,7 +67,7 @@ RACKET_TOP = float(os.environ.get("RACKET_TOP", "0"))  # weight of the top drone
 TEACH_DIR = os.environ.get("TEACH_DIR", "teach")  # outputs/cctv/<dir>: teacher labels (src/teacher/cctv_teach.py, src/teacher/teach_export.py)
 TEACH = float(os.environ.get("TEACH", "0"))  # two-view physics teacher (src/teacher/cctv_teach.py): dense 3D + its hits on CCTV rallies
 STUDENT = os.environ.get("STUDENT", "0") == "1"  # evaluate the network's own shuttle (no solver, no rules)
-VCAM = float(os.environ.get("VCAM", "0"))  # share of CCTV training rallies seen from a virtual camera (birdseye_v2/vcam.py)
+VCAM = float(os.environ.get("VCAM", "0"))  # share of CCTV training rallies seen from a virtual camera (src/student/vcam.py)
 XVIEW = float(os.environ.get("XVIEW", "0"))  # weight of the CCTV side camera's shuttle detections on the model's 3D shuttle
 XSIDE = float(os.environ.get("XSIDE", "0"))  # weight of the side camera's keypoints + racket boxes (Eq. 11, side view)
 # label-free self-fine-tune on DroneData (user 2026-12-07): the training matches give footage only -- no annotated hits,
@@ -82,7 +82,7 @@ RT = 8  # top-view racket rays kept per frame
 def top_rackets(uid, T):
     """The top drone's racket boxes (src/detection/top_racket.py) as rays in the court frame at the back view's frames:
     (T,3) camera centre, (T,RT,3) unit rays through the box centres, (T,RT) mask."""
-    from birdseye_v2.court import Camera
+    from court import Camera
     C, D, M = np.zeros((T, 3), np.float32), np.zeros((T, RT, 3), np.float32), np.zeros((T, RT), np.float32)
     m_, r_ = uid.split("__")
     rp, cp = os.path.join(ROOT, "outputs", "racket_top", m_, r_ + ".npz"), os.path.join(ROOT, "outputs", "calib_bc", m_, r_ + ".json")
@@ -112,7 +112,7 @@ def contact_points(G, hits):
     """Physical contact point of each labelled hit from the two-view shuttle: one gravity + drag flight fitted to the
     first GT samples after the hit (>= 5, clear of the contact by a frame), integrated from the hit -> {hit: xyz}."""
     from scipy.optimize import least_squares
-    from birdseye_v2.shuttle3d import simulate, FPS
+    from shuttle3d import simulate, FPS
     out = {}
     H = sorted(hits)
     for i, h in enumerate(H):
@@ -206,7 +206,7 @@ def side_rays(uid, T):
 
 def load_feats(path, virtual=False):
     """Model inputs + hit labels (T,P) where the rally's set has them (slot side from its median foot y).
-    virtual (training only): with probability VCAM a CCTV rally's inputs are re-made from a virtual camera (birdseye_v2/vcam.py)."""
+    virtual (training only): with probability VCAM a CCTV rally's inputs are re-made from a virtual camera (src/student/vcam.py)."""
     f = RN.featurize(dict(np.load(path)))
     T = len(f["C"])
     # each player's racket hand for the rally, voted by the racket detections on the flat first-guess body
@@ -355,7 +355,7 @@ def load_feats(path, virtual=False):
         f["Tk_C"], f["Tk_dir"], f["Tk_m"] = (top_rackets(uid, T) if st == "drone" and uid.startswith(TRAIN_DRONE) else
                                              (np.zeros((T, 3), np.float32), np.zeros((T, RT, 3), np.float32), np.zeros((T, RT), np.float32)))
     if virtual and VCAM > 0 and st == "cctv" and "B24" in f and "Tch" in f and np.random.default_rng().random() < VCAM:
-        from birdseye_v2 import vcam
+        import vcam
         r = vcam.synth(f["B24"], f["B24_mask"], f["Tch"], f["Tch_mask"], 1.0 / float(f["dt"]), np.random.default_rng())
         if r is not None:  # the same slots, labels unchanged: only what the camera saw is new
             f.update(RN.featurize(r[0]))
@@ -364,7 +364,7 @@ def load_feats(path, virtual=False):
     if VTEACH > 0:
         f["Vd"], f["Vd_mask"] = vimo_teacher(f, st, uid)
     if lab is not None:
-        from birdseye_v2.court import NET_Y
+        from court import NET_Y
         main = {}  # singles: each side's label goes to that side's main player (most present), not officials
         for q in range(RN.P):
             ok = f["present"][:, q] > 0
@@ -503,7 +503,7 @@ def infer(model, f, win=CROP, stride=CROP // 2):
             acc[k][a:a + n] += v[:n] * w.reshape(-1, *[1] * (v.ndim - 1))
         wsum[a:a + n] += w
     out = {k: v / wsum.reshape(-1, *[1] * (v.ndim - 1)) for k, v in acc.items()}
-    if HITNET:  # who hits when: the hit head averaged with the dedicated hit model (birdseye_v2/hitnet.py)
+    if HITNET:  # who hits when: the hit head averaged with the dedicated hit model (src/student/hitnet.py)
         global _HN
         if _HN is None:
             import train_hitnet as TH
@@ -566,11 +566,11 @@ FAR_SHIFT = float(os.environ.get("FAR_SHIFT", "0"))
 
 
 def physics_shuttle(p, f, out, return_shots=False):
-    """The physics output layer: one gravity + drag flight per shot (birdseye_v2.pipeline.reconstruct_rally),
+    """The physics output layer: one gravity + drag flight per shot (pipeline.reconstruct_rally),
     split at the network's hits and started at the network's racket head of the player whose hand is nearest the
     shuttle in the image. -> (T,3) shuttle positions."""
-    from birdseye_v2 import pipeline as PL, shuttle3d as S3
-    from birdseye_v2.court import Camera, NET_Y, L, W
+    import pipeline as PL, shuttle3d as S3
+    from court import Camera, NET_Y, L, W
     uid = os.path.basename(p)[:-4]
     if "__" in uid:  # DroneData: the back view's camera and shuttle track
         cam = Camera.from_dict(json.load(open(p[:-4] + "_gt.json"))["cam"])
@@ -785,7 +785,7 @@ CHAIN = os.environ.get("CHAIN", "0") == "1"  # one continuous chain refit after 
 
 def rallyphys_shuttle(p, f, out):
     """RallyPhys's shuttle: the hitter-anchored joint fit of the shots (optionally then one exact continuous chain)."""
-    from birdseye_v2 import rallyphys
+    import rallyphys
     S0, shots = physics_shuttle(p, f, out, return_shots=True)
     if not CHAIN:
         return S0

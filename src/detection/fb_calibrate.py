@@ -1,5 +1,5 @@
 """Calibrate the broadcast camera of FBBench clips (FineBadminton benchmark) by fitting the court line
-model to a white-line mask (birdseye_v2.court.fit_to_mask). Seeded from hand-read outer corners of
+model to a white-line mask (court.fit_to_mask). Seeded from hand-read outer corners of
 one BWF broadcast frame; broadcast framing barely changes between tournaments.
 
 Broadcast clips can contain cuts (close-ups, replays): every frame gets an 'on_court' flag = the
@@ -18,7 +18,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2.court import COURT_SEGMENTS, Camera, court_line_points, draw_court, fit_to_mask, init_from_corners
+from court import COURT_SEGMENTS, Camera, court_line_points, draw_court, fit_to_mask, init_from_corners
 
 # FB_SET=bench (FBBench clips) or train (FineBadminton-20K rally clips, src/detection/fb20k_prep.py)
 FB_SET = os.environ.get("FB_SET", "bench")
@@ -69,7 +69,7 @@ def _meet(l1, l2):
 def line_seed(mask):
     """MonoTrack-style: pick 2 horizontal + 2 side image lines, try every identity they could have in
     the court model, score each homography on the full line model."""
-    from birdseye_v2.court import W, L
+    from court import W, L
     horiz, side = _lines(mask)
     if len(horiz) < 2 or len(side) < 2:
         return None, -1
@@ -189,7 +189,7 @@ def search_seed(mask):
     """Broadcast framings differ in zoom and position: scan scaled / shifted / re-tilted versions of
     the reference outer corners (a ground-plane homography each) and keep the one whose projected
     court lines land on the most white-line pixels."""
-    from birdseye_v2.court import W, L
+    from court import W, L
     pts = court_line_points(step=0.1)[:, :2]
     rect = np.array([[0, 0], [W, 0], [W, L], [0, L]], np.float32)
     dil = cv2.dilate(mask, np.ones((5, 5), np.uint8)) > 0
@@ -287,7 +287,7 @@ def calibrate(uid):
         for s0 in [x for x in (lseed, seed, SEED) if x is not None]:  # multi-start: searched seed and the reference framing
             c1, _ = fit_to_mask(s0, mask, fit_f=True, fit_dist=False, truncs=(30.0, 15.0, 8.0))
             c1, st1 = fit_to_mask(c1, mask, fit_f=True, fit_dist=True, truncs=(8.0, 4.0))
-            from birdseye_v2.court import COURT_CORNERS
+            from court import COURT_CORNERS
             valid = camera_ok(c1) and court_quad_ok(c1.project(COURT_CORNERS))
             fits.append((valid, on_court_fraction(c1, mask, c1.project(pts)), c1, st1))
         valid, _, cam, st = max(fits, key=lambda x: (x[0], x[1]))

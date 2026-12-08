@@ -8,7 +8,7 @@ shuttle3d.detect_hits but with a low threshold). Features per candidate:
   single-flight residual (does ONE drag flight explain both sides?)."""
 import numpy as np
 
-from .shuttle3d import RallyFit, near_player_px
+from shuttle3d import RallyFit, near_player_px
 
 FEATURES = ["angle", "speed_pre", "speed_post", "speed_ratio", "n_pre", "n_post", "gap", "img_y",
             "near_px", "wrist_speed", "flight_rms"]

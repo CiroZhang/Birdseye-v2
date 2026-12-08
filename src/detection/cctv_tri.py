@@ -17,7 +17,7 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2.court import L, W, Camera  # noqa: E402
+from court import L, W, Camera  # noqa: E402
 
 OUT = os.path.join(ROOT, "outputs", "cctv", "tri")
 MAX_GAP = 0.1  # m (well-matched frames meet within ~2 cm)

@@ -14,14 +14,20 @@ every hit, in metres on the court.
 
 ```
 src/
-  birdseye_v2/            shared library (court + camera model, physics, the RallyPhys network, losses)
-  detection/              off-the-shelf 2D detectors + calibration: CCTV ingest, TrackNet, YOLO pose/rackets,
-                          BirdsCourt, side/close-up cameras, VIMO bodies, DroneData preprocessing + ground truth
-  teacher/                four-camera teacher: video hit detector, close-up self-calibration, body / racket / shot fit,
-                          label export (teacher_rally.sh = one rally)
-  student/                train_rallynet.py (training + hit eval), side_obs.py / top_obs.py (other-view observations)
+  detection/              2D detection + calibration. Scripts: CCTV ingest, TrackNet, YOLO pose/rackets, BirdsCourt,
+                          side/close-up cameras, VIMO bodies, DroneData preprocessing + ground truth.
+                          Modules: court.py (court + camera model), courtfit.py, camtrack.py, players.py, tracknet.py,
+                          refine2d.py, tracks.py, twoview.py
+  teacher/                four-camera teacher. Scripts: video hit detector, close-up self-calibration, body / racket /
+                          shot fit, label export (teacher_rally.sh = one rally).
+                          Modules: teacher.py, teacher_dense.py, hitgraph.py, rallyseg.py, shuttle3d.py (physics),
+                          footlock.py, hitclf.py, pipeline.py, broadcast.py
+  student/                train_rallynet.py (training + hit eval), side_obs.py / top_obs.py.
+                          Modules: rallyphys.py (the network), rallynet.py, rally_obs.py (detections -> camera rays,
+                          the model's input), vcam.py, poseprior.py, hitnet.py
   experiments/
-    other_view/           held-out-view check (Table 1): xview_eval.py, eval_shuttle.py, racket_xview.py, summarize.py
+    other_view/           held-out-view check (Table 1): xview_eval.py, eval_shuttle.py, racket_xview.py, summarize.py,
+                          gvhmr_run.py; baseline re-implementations monotrack_fit.py, freetrack_fit.py
     stroke/               stroke recognition on BFMD and FineBadminton-20K (Table 2)
     qa/                   FBBench question answering (Table 3)
   visualization/          site exports: 3D viewer, teacher viewer, reprojection figure

@@ -69,7 +69,7 @@ def build3d():
     (/ W, L) and the shuttle is the student's 3D shuttle (/ W, L, 5 m); bones along the SMPL tree and racket-wrist."""
     import hit3d as H3
     import bfmd_stroke as BS
-    from birdseye_v2.court import W as CW, L as CL
+    from court import W as CW, L as CL
     sets, _ = H3.S3.load()
     keys = H3.side_keys()
     vocab = json.load(open(f"{H3.S3.tf.BASE}/training_dataset_all_selfdetected.json"))["shot_type_vocab"]
@@ -151,8 +151,8 @@ def build():
     import hit3d as H3
     import bfmd_stroke as BS
     from bfmd_export_2d import side_kp
-    from birdseye_v2.players import load_pose
-    from birdseye_v2.court import W as CW, L as CL
+    from players import load_pose
+    from court import W as CW, L as CL
     if SET == "fbs":  # FineBadminton-20K: inputs under outputs/fb20k, clips data/fb20k/clips/<match>_<KKK>.mp4
         BS.SRC.update(out=os.path.join(ROOT, "outputs", "fb20k"),
                       uid=lambda m, rt: f"{m}_{int(rt.split('_r')[1]):03d}")

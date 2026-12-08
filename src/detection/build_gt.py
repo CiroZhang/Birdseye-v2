@@ -2,8 +2,8 @@
 
 Per rally:
   1. TrackNetV3 2D tracks in both views (src/detection/run_tracknet.py), refined to the motion-blur
-     centroid (birdseye_v2.refine2d).
-  2. Back-minus-top time offset from two-view ray consistency (birdseye_v2.twoview).
+     centroid (refine2d).
+  2. Back-minus-top time offset from two-view ray consistency (twoview).
   3. Per-frame two-view triangulation; a point is kept as 3D GT only if it viewing rays pass
      within MAX_GAP_M of each other (a TrackNet false positive in either view breaks this).
 
@@ -25,9 +25,9 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2.court import Camera
-from birdseye_v2.refine2d import refine_track
-from birdseye_v2.twoview import estimate_offset, load_track, offset_from_hits, triangulate_track
+from court import Camera
+from refine2d import refine_track
+from twoview import estimate_offset, load_track, offset_from_hits, triangulate_track
 
 MAX_GAP_M = 0.2  # two-view ray gap gate (see twoview.triangulate_track)
 VIDEOS = os.path.join(ROOT, "data", "videos")

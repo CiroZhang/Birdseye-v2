@@ -12,7 +12,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .rallynet import P, R, J
+from rallynet import P, R, J
 
 PARTS = [9, 10, 7, 8, 0, 11, 12, 15, 16]  # wrists, elbows, nose, hips, ankles
 NF = len(PARTS) * 3 + 3 + J * 2 + 3 + 9  # per player-frame features (see feats)

@@ -44,7 +44,7 @@ def student_joints(model, TR, RN, uid, frames):
         ok = frames < len(A)
         B[ok] = A[frames[ok]]
         return B
-    from birdseye_v2.court import NET_Y
+    from court import NET_Y
     p = os.path.join(TR.OBS, "fb20k", uid + ".npz")
     if not os.path.exists(p):
         return {}
@@ -92,9 +92,9 @@ def main():
     model = TR = RN = None
     if REP not in ("vimo", "2d"):
         import train_rallynet as TR
-        from birdseye_v2 import rallynet as RN
+        import rallynet as RN
         model = TR.load_model(REP)
-    from birdseye_v2.players import load_pose
+    from players import load_pose
     by_match = {}
     for p in sorted(glob.glob(os.path.join(CLIPS, "*.json"))):
         uid = os.path.basename(p)[:-5]

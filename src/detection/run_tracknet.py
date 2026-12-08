@@ -1,4 +1,4 @@
-"""Run pretrained TrackNetV3 (lean GPU inference, birdseye_v2.tracknet) over DroneData videos.
+"""Run pretrained TrackNetV3 (lean GPU inference, tracknet) over DroneData videos.
 
 Output: outputs/tracknet/<match>/<rally>/{top,back}.csv  (Frame,Visibility,X,Y,Conf; 4K px)
 usage: python src/detection/run_tracknet.py BD12 BD13/Rally-4 ...   (no args = every downloaded match)"""
@@ -7,7 +7,7 @@ import glob, os, sys, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2.tracknet import detect, load_model, read_small_frames, write_csv
+from tracknet import detect, load_model, read_small_frames, write_csv
 
 VIDEOS = os.path.join(ROOT, "data", "videos")
 OUT = os.path.join(ROOT, "outputs", "tracknet")

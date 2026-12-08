@@ -1,5 +1,5 @@
 """Calibrate top + back drone cameras for every downloaded DroneData rally by fitting the court
-line model to the yellow line mask (birdseye_v2.court). Each rally is initialised from the
+line model to the yellow line mask (court). Each rally is initialised from the
 previous rally of the same match (drones hover, so the pose drifts only a little), the first rally
 of a match from the BD12/Rally-1 reference.
 
@@ -13,7 +13,7 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2.court import Camera, draw_court, fit_to_mask, init_from_corners, median_frame, yellow_mask
+from court import Camera, draw_court, fit_to_mask, init_from_corners, median_frame, yellow_mask
 
 VIDEOS = os.path.join(ROOT, "data", "videos")
 OUT = os.path.join(ROOT, "outputs", "calib")

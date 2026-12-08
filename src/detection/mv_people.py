@@ -71,7 +71,7 @@ class People:
         import cctv_tri as CT
         import pcam_calib as PC
         from scipy.spatial.transform import Rotation
-        from birdseye_v2.court import Camera
+        from court import Camera
         s.views = {}
         tv = Camera.from_dict(json.load(open(os.path.join(ROOT, "outputs", "cctv", "calib_bc", uid + ".json")))["cam"])
         sc = CT.side_camera(uid)

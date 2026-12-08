@@ -2,7 +2,7 @@
 
 One principle replaces the post-hoc physics layer and most of RallyNet's hand-made losses: every entity moves
 under gravity, and any other force must come from a contact. The network explains the detections (camera rays,
-birdseye_v2.rally_obs) with as little unexplained force as it can:
+rally_obs) with as little unexplained force as it can:
 
   shuttle   a chain of flights. At a hit the network launches the shuttle from a point near the hitter's racket
             head (on the shuttle's ray when it is seen); gravity + drag (integrated inside the model) carry it to
@@ -30,8 +30,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from . import rallynet as RN
-from .rallynet import ANKLE_H, CENTRE, GRIP_TO_HEAD, J, K_DRAG, P, R, SCALE, G, Block, time_enc, _angle_px
+import rallynet as RN
+from rallynet import ANKLE_H, CENTRE, GRIP_TO_HEAD, J, K_DRAG, P, R, SCALE, G, Block, time_enc, _angle_px
 
 # skeleton: bone directions predicted per frame, lengths per player (m, for a 1.75 m adult; Winter's proportions)
 #  0 hip axis (pelvis->left hip; right = -)   1 l thigh  2 l shin  3 r thigh  4 r shin   5 trunk (pelvis->neck)

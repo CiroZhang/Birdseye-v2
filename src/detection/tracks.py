@@ -7,7 +7,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 from scipy.optimize import linear_sum_assignment
 
-from .players import foot_point, lift_at_depth, players_3d
+from players import foot_point, lift_at_depth, players_3d
 
 MAX_GAP = 30          # frames a joint / player may be missing and still be filled in (1 s)
 SIGMA_KP = 1.5        # frames, 2D keypoint smoothing

@@ -20,7 +20,7 @@ __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "s
 sys.path.insert(0, ROOT)
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 import xview_eval as XV  # noqa: E402
-from birdseye_v2.players import load_rackets  # noqa: E402
+from players import load_rackets  # noqa: E402
 
 RK_MID, MAX_MATCH, CONF = 0.38, 1.0, 0.3
 GRIP_TO_HEAD = 0.47
@@ -82,7 +82,7 @@ def cctv_refs(uid):
 
 
 def drone_refs(m, r):
-    from birdseye_v2.court import Camera
+    from court import Camera
     g = json.load(open(os.path.join(ROOT, "outputs", "gt", m, r + ".json")))
     p = os.path.join(ROOT, "outputs", "racket_top", m, r + ".npz")
     if not g.get("sync") or not os.path.exists(p):

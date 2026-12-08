@@ -1,4 +1,4 @@
-"""Detections -> per-rally ray observations (birdseye_v2.rally_obs) for every dataset, the 3D model's only input.
+"""Detections -> per-rally ray observations (rally_obs) for every dataset, the 3D model's only input.
 
   drone  DroneData back view (BirdsCourt back camera, outputs/pose, the GT file's back-view TrackNet track,
          outputs/racket) + the evaluation targets: two-view shuttle GT, top-view player positions, labelled hits
@@ -37,8 +37,8 @@ def uids():
 
 
 def drone(mr):
-    from birdseye_v2.court import Camera
-    from birdseye_v2.players import load_pose, load_rackets
+    from court import Camera
+    from players import load_pose, load_rackets
     from eval_players import gt_players
     m, r = mr.split("/")
     g = json.load(open(os.path.join(ROOT, "outputs", "gt", m, r + ".json")))
@@ -65,8 +65,8 @@ def drone(mr):
 def frame_cams(base, uid, T, size):
     """Per-frame cameras from <base>/camtrack/<uid>.json when present, else the clip's calib_bc camera.
     (Not bfmd_stroke.frame_cams: importing that module loads Birdseye v1's training set, ~4 GB per worker.)"""
-    from birdseye_v2 import camtrack
-    from birdseye_v2.court import Camera
+    import camtrack
+    from court import Camera
     p = os.path.join(base, "calib_bc", uid + ".json")
     c = json.load(open(p)).get("cam") if os.path.exists(p) else None
     cam = Camera.from_dict(c) if c else None
@@ -80,7 +80,7 @@ def frame_cams(base, uid, T, size):
 
 def broadcast(uid):
     import cv2
-    from birdseye_v2.players import load_pose, load_rackets
+    from players import load_pose, load_rackets
     base = os.path.join(ROOT, "outputs", SET)
     vp = os.path.join(ROOT, "data", *CLIPS[SET], uid + ".mp4")
     T, fps = video_info(vp)
@@ -103,7 +103,7 @@ def broadcast(uid):
 
 
 def run(uid):
-    from birdseye_v2.rally_obs import obs
+    from rally_obs import obs
     dst = os.path.join(OUT, SET, uid.replace("/", "__") + ".npz")
     if os.path.exists(dst):
         return None

@@ -25,7 +25,7 @@ pass  # paths set with ROOT
 import body_mv as BM  # noqa: E402
 import mv_people as MP  # noqa: E402
 import mv_wrist as MW  # noqa: E402
-from birdseye_v2 import shuttle3d as S3  # noqa: E402
+import shuttle3d as S3  # noqa: E402
 
 FPS = 25.0
 NET_Y, NET_H, W = 6.7, 1.55, 6.1

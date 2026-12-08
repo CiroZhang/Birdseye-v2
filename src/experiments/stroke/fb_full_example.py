@@ -14,12 +14,12 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2 import shuttle3d  # noqa: E402
-from birdseye_v2.broadcast import FPS, SCALE, native_frames  # noqa: E402
-from birdseye_v2.court import Camera  # noqa: E402
-from birdseye_v2.pipeline import reconstruct_rally  # noqa: E402
-from birdseye_v2.players import load_pose  # noqa: E402
-from birdseye_v2.tracks import RACKET_HOLD, RACKET_LEN, SIGMA_RACKET, _fill, _smooth  # noqa: E402
+import shuttle3d  # noqa: E402
+from broadcast import FPS, SCALE, native_frames  # noqa: E402
+from court import Camera  # noqa: E402
+from pipeline import reconstruct_rally  # noqa: E402
+from players import load_pose  # noqa: E402
+from tracks import RACKET_HOLD, RACKET_LEN, SIGMA_RACKET, _fill, _smooth  # noqa: E402
 
 OUT = os.path.join(ROOT, "outputs", "fb20k")
 CLIPS = os.path.join(ROOT, "data", "fb20k", "clips")
@@ -36,8 +36,8 @@ def detect_2d(uid):
     src = os.path.join(CLIPS, uid + ".mp4")
     dst_r = os.path.join(OUT, "refined", uid + ".json")
     if not os.path.exists(dst_r):
-        from birdseye_v2.refine2d import refine_track
-        from birdseye_v2.tracknet import detect, load_model, read_small_frames, write_csv
+        from refine2d import refine_track
+        from tracknet import detect, load_model, read_small_frames, write_csv
         frames, full = read_small_frames(src)
         rows = detect(load_model(), frames, full)
         write_csv(rows, os.path.join(OUT, "tracknet", uid + ".csv"))

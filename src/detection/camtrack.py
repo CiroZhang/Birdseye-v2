@@ -16,8 +16,8 @@ track(video) -> {"cams": [cam dict], "frame_cam": [index into cams or -1 per fra
 import cv2
 import numpy as np
 
-from . import courtfit as cf
-from .court import W, L, Camera
+import courtfit as cf
+from court import W, L, Camera
 
 CUT_DIFF = 30.0  # mean |grey change| (0-255) on a 64x36 thumbnail; within-shot motion is ~2-10
 MIN_SHOT = 5  # frames; shorter runs (flashes, transitions) belong to the neighbouring shot
@@ -216,8 +216,8 @@ def track(frames, init=None, step=STEP, log=None):
 
 def _torso_colours(frame, cam, kps):
     """[(half, Lab colour)] of the people standing on the court: half 0 = y < NET_Y, 1 = beyond."""
-    from .court import NET_Y
-    from .players import players_3d
+    from court import NET_Y
+    from players import players_3d
     out = []
     lab = None
     for p in players_3d(cam, kps):

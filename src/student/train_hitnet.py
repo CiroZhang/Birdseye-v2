@@ -1,4 +1,4 @@
-"""Train HitNet (birdseye_v2/hitnet.py) on the hit labels of BFMD / FineBadminton (who hits when) and the DroneData
+"""Train HitNet (src/student/hitnet.py) on the hit labels of BFMD / FineBadminton (who hits when) and the DroneData
 training matches (when); evaluate on the DroneData test matches: labelled hits recovered within 3 frames (recall),
 found hits next to a label (precision), and the hitter's court side.
 
@@ -16,7 +16,7 @@ for k in ("VTEACH", "CONTACT3D", "SHUTTLE3D"):  # RallyPhys teachers: not needed
     os.environ[k] = "0"
 os.environ.setdefault("CROP", "192")  # training crops (= HCROP)
 import train_rallynet as TR  # noqa: E402
-from birdseye_v2 import hitnet as HN  # noqa: E402
+import hitnet as HN  # noqa: E402
 
 OUT = os.path.join(ROOT, "outputs", "hitnet")
 HTAG = os.environ.get("HTAG", "h0")
@@ -55,7 +55,7 @@ def infer(model, f, win=None, stride=None):
 
 
 def score(model, paths, thr=0.5, verbose=False):
-    from birdseye_v2.court import NET_Y
+    from court import NET_Y
     rec, prec, side = [], [], []
     for p in paths:
         f = TR.load_feats(p)

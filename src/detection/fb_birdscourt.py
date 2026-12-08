@@ -9,7 +9,7 @@ line search, which often snaps to the wrong painted lines (court too small, play
 FB_SET=bench|train|bfmd as src/detection/fb_calibrate.py.
   2b. retry  clips whose median image failed: RETRY_N single frames, median of the solved frames' points
   4. courtfit clips BirdsCourt could not calibrate (side / net-post / corner views it was never trained on):
-             the view-agnostic line-model fit (birdseye_v2.courtfit) on the median image, else on single frames
+             the view-agnostic line-model fit (courtfit) on the median image, else on single frames
              (best one; stats.moving if they disagree) -> calib_bc/<uid>.json with source "courtfit"
 usage: python src/detection/fb_birdscourt.py prep|detect|retry|fit|courtfit|all [uid ...]"""
 import glob, json, os, subprocess, sys
@@ -22,7 +22,7 @@ from scipy.optimize import least_squares
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2.court import COURT_CORNERS, Camera, draw_court, init_from_corners  # noqa: E402
+from court import COURT_CORNERS, Camera, draw_court, init_from_corners  # noqa: E402
 
 FB_SET = os.environ.get("FB_SET", "bench")
 CLIPS = os.path.join(ROOT, "data", *{"bench": ("fbbench", "hf_video_clips_qa"), "train": ("fb20k", "clips"),
@@ -236,7 +236,7 @@ CF_FRAMES = 12  # single frames tried when the median image does not calibrate
 
 def courtfit(uid):
     """View-agnostic fallback for a clip without a valid BirdsCourt camera."""
-    from birdseye_v2 import courtfit as CF
+    import courtfit as CF
     dst = os.path.join(OUT, "calib_bc", uid + ".json")
     old = json.load(open(dst)) if os.path.exists(dst) else {"stats": {}}
     if old.get("stats", {}).get("valid"):

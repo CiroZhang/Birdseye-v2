@@ -7,7 +7,7 @@ same pipeline applies, with three adaptations:
   * the footage is 25 fps. FBBench clips were padded to 30 fps by repeating every 6th frame; those
     repeats are detected and dropped so that frame k is time k/25 s again;
   * frames where the court is not in view (cuts, close-ups, replays) are dropped from the track;
-  * with a camtrack file (birdseye_v2/camtrack.py: per-frame cameras, any view) the rally is solved in the main
+  * with a camtrack file (src/detection/camtrack.py: per-frame cameras, any view) the rally is solved in the main
     camera's image: pans and zooms of that camera are undone by moving each frame's pixels along their rays,
     frames from other cameras are dropped."""
 import json, os
@@ -15,10 +15,10 @@ import json, os
 import cv2
 import numpy as np
 
-from . import camtrack, shuttle3d
-from .court import Camera
-from .pipeline import rally_summary, reconstruct_rally
-from .players import load_pose
+import camtrack, shuttle3d
+from court import Camera
+from pipeline import rally_summary, reconstruct_rally
+from players import load_pose
 
 SCALE = 3.0
 CAMTRACK = os.environ.get("CAMTRACK", "1") == "1"  # per-frame cameras from <out>/camtrack/<uid>.json when present

@@ -19,8 +19,8 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from birdseye_v2.court import NET_Y  # noqa: E402
-from birdseye_v2.players import load_pose  # noqa: E402
+from court import NET_Y  # noqa: E402
+from players import load_pose  # noqa: E402
 from bfmd_export_2d import mid_ankle  # noqa: E402
 
 SET = os.environ.get("SET", "fb")

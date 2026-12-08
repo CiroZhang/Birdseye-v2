@@ -1,4 +1,4 @@
-"""YOLOv8x-pose at imgsz 1280 on the side-camera rally clips (same output format as birdseye_v2.players.save_pose).
+"""YOLOv8x-pose at imgsz 1280 on the side-camera rally clips (same output format as players.save_pose).
 usage: python src/detection/pose_side.py <clips dir> <out dir> <task index> <n tasks>"""
 import os, sys
 import numpy as np
