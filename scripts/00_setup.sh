@@ -10,7 +10,7 @@ clone tram         https://github.com/yufu-wang/tram.git                        
 clone bst          https://github.com/Va6lue/BST-Badminton-Stroke-type-Transformer   c93acfa
 clone FreeTrack    https://github.com/Alexanderyk6/FreeTrack.git                     13093b7   # baseline (reference)
 mkdir -p third_party/ext; clone ext/monotrack https://github.com/jhwang7628/monotrack.git 39e9227  # baseline (reference)
-git -C third_party/TrackNetV3 apply ../../third_party_patches/TrackNetV3.patch 2>/dev/null || true
+git -C third_party/TrackNetV3 apply ../../scripts/TrackNetV3.patch 2>/dev/null || true
 # third_party/birdseye_v1 (shuttle_physics.py + action/): Birdseye v1 code, ships with the release bundle.
 # TrackNetV3 checkpoints -> third_party/TrackNetV3/ckpts/TrackNet_best.pt (from the TrackNetV3 README).
 # TRAM/VIMO: third_party/tram/data/pretrain/vimo_checkpoint.pth.tar and data/smpl/SMPL_NEUTRAL.pkl (TRAM README,
