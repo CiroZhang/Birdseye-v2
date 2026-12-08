@@ -1,0 +1,76 @@
+{
+ "tag": "bfmd_rgb_videomae_refit_s1",
+ "model": "MCG-NJU/videomae-base-finetuned-kinetics",
+ "gt_acc": 0.7922705314009661,
+ "gt_macro_f1": 0.6993577614288062,
+ "gt_hits": 1863,
+ "epoch": 11,
+ "refit": true,
+ "seed": 1,
+ "test_matches": [
+  "KAPAL-API-Indonesia-Open-2025-Shi-Yu-Qi-CHN-1-vs.-Anders-Antonsen-DEN-3-SF",
+  "YONEX-All-England-Open-2025-Lee-Chia-Hao-TPE-vs.-Alex-Lanier-FRA-SF"
+ ],
+ "log": [
+  {
+   "epoch": 0,
+   "sel_acc": 0.7087189478811495,
+   "sel_f1": 0.5037451037201233
+  },
+  {
+   "epoch": 1,
+   "sel_acc": 0.6755966877739893,
+   "sel_f1": 0.5327828222464455
+  },
+  {
+   "epoch": 2,
+   "sel_acc": 0.7335606429615197,
+   "sel_f1": 0.5509470976695906
+  },
+  {
+   "epoch": 3,
+   "sel_acc": 0.7496346809547004,
+   "sel_f1": 0.5698171159905733
+  },
+  {
+   "epoch": 4,
+   "sel_acc": 0.7681441792498782,
+   "sel_f1": 0.5887690584204588
+  },
+  {
+   "epoch": 5,
+   "sel_acc": 0.772528007793473,
+   "sel_f1": 0.6003162186737615
+  },
+  {
+   "epoch": 6,
+   "sel_acc": 0.763273258645884,
+   "sel_f1": 0.6061043076792362
+  },
+  {
+   "epoch": 7,
+   "sel_acc": 0.7661958110082806,
+   "sel_f1": 0.6088839439027204
+  },
+  {
+   "epoch": 8,
+   "sel_acc": 0.7700925474914759,
+   "sel_f1": 0.6143670362785173
+  },
+  {
+   "epoch": 9,
+   "sel_acc": 0.7798343886994642,
+   "sel_f1": 0.6355177368971094
+  },
+  {
+   "epoch": 10,
+   "sel_acc": 0.7798343886994642,
+   "sel_f1": 0.6586225763370503
+  },
+  {
+   "epoch": 11,
+   "sel_acc": 0.7832440331222601,
+   "sel_f1": 0.6614114106979303
+  }
+ ]
+}

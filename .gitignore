@@ -7,7 +7,6 @@
 *.pth.tar
 *.npz
 *.mp4
-!docs/viewer/v/*.mp4
 
 __pycache__/
 *.pyc
@@ -15,3 +14,7 @@ __pycache__/
 .ipynb_checkpoints/
 .DS_Store
 Thumbs.db
+
+# local runs
+/.venv_vimo/
+/.venv_qa/
