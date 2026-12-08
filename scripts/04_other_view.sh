@@ -21,7 +21,12 @@ done
 python $X/xview_eval.py baselines 8 && REDO_ERRORS=1 python $X/xview_eval.py baselines 8   # MonoTrack, TRAM on CCTV
 python $X/xview_eval.py freetrack 12                                                       # FreeTrack on CCTV
 python $X/xview_eval.py drone_tram                                                         # TRAM on DroneData
-# GVHMR ran on a cluster (scripts/killarney_gvhmr/), then: python $X/gvhmr_extract.py <in> outputs/gvhmr/{cctv,drone}
+# GVHMR: needs a GVHMR checkout in third_party/GVHMR (or set GVHMR=...) and its own Python env; one GPU, ~1 min/rally.
+python $X/gvhmr_run.py --uids $(python -c "import json;print(*json.load(open('annotations/split.json'))['test'])")   # CCTV -> outputs/gvhmr/raw_cctv
+# [UNCONFIRMED] DroneData run: same script on the 288 BD15-BD23 back-drone rallies with --clips/--calib/--prep/--out
+#   pointing at the drone clips and per-rally BirdsCourt back-camera calibrations ({"cam": ...} json per rally).
+python $X/gvhmr_extract.py outputs/gvhmr/raw_cctv outputs/gvhmr/cctv
+python $X/gvhmr_extract.py outputs/gvhmr/raw_drone outputs/gvhmr/drone
 python $X/xview_eval.py gvhmr && python $X/xview_eval.py drone_gvhmr
 M="BD15 BD16 BD17 BD18 BD19 BD20 BD21 BD22 BD23"
 XTOP=1 DRONE_CALIB=calib_bc python $X/eval_shuttle.py --hits detected --methods v1,v2,mt --workers 8 --tag xtop_base $M   # MonoTrack shuttle, DroneData

@@ -18,7 +18,7 @@ torch.backends.cuda.matmul.allow_tf32 = True  # fp32 matmul with TF32 off stalls
 torch.backends.cudnn.allow_tf32 = False
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
-TRAM = os.environ.get("TRAM_DIR", os.path.join(ROOT, "third_party", "tram"))  # Killarney: the user's own TRAM install
+TRAM = os.environ.get("TRAM_DIR", os.path.join(ROOT, "third_party", "tram"))  # or set TRAM_DIR to your own TRAM install
 sys.path.insert(0, ROOT)
 sys.path.insert(0, TRAM)
 

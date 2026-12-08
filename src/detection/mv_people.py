@@ -15,7 +15,7 @@ import body_mv as BM  # noqa: E402
 
 ANKLE_H = 0.12
 L_ANK, R_ANK = 15, 16
-POSE = {"side": "cctv_side/pose_side", "p1": "cctv_p1/pose", "p2": "cctv_p2/pose"}   # side: full set from Killarney
+POSE = {"side": "cctv_side/pose_side", "p1": "cctv_p1/pose", "p2": "cctv_p2/pose"}   # side: from src/detection/pose_side.py
 
 
 def unproject(cam, uv, z=ANKLE_H):

@@ -1,4 +1,8 @@
-"""Thin two-player wrapper around GVHMR's tools/demo/demo.py (static camera).
+"""GVHMR baseline (Table 1). Run in GVHMR's own environment, one GPU:
+  python src/experiments/other_view/gvhmr_run.py --uids $(python -c "import json;print(*json.load(open('annotations/split.json'))['test'])")   # 393 CCTV test rallies
+Then shrink the npz files with gvhmr_extract.py.
+
+Thin two-player wrapper around GVHMR's tools/demo/demo.py (static camera).
 
 Per clip:
   1. YOLOv8x tracking exactly as GVHMR's Tracker.track (conf 0.5, class person).
@@ -24,7 +28,8 @@ import numpy as np
 import cv2
 import torch
 
-GV = Path("/scratch/ciro/gvhmr/GVHMR")
+ROOT = Path(__file__).resolve().parents[3]  # repo root
+GV = Path(os.environ.get("GVHMR", ROOT / "third_party" / "GVHMR"))  # GVHMR checkout (zju3dv/GVHMR) with its weights
 os.chdir(GV)
 sys.path.insert(0, str(GV))
 
@@ -248,10 +253,10 @@ def hmr4d_clip(pp, model, smplx, smplx2smpl, J_reg):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--uids", nargs="+", required=True)
-    ap.add_argument("--clips", default="/scratch/ciro/birdseye_v2/repo/data/cctv/clips")
-    ap.add_argument("--calib", default="/scratch/ciro/gvhmr/calib")
-    ap.add_argument("--prep", default="/scratch/ciro/gvhmr/prep_cctv")
-    ap.add_argument("--out", default="/scratch/ciro/gvhmr/out_cctv")
+    ap.add_argument("--clips", default=str(ROOT / "data/cctv/clips"))
+    ap.add_argument("--calib", default=str(ROOT / "outputs/cctv/calib_bc"))
+    ap.add_argument("--prep", default=str(ROOT / "outputs/gvhmr/prep_cctv"))
+    ap.add_argument("--out", default=str(ROOT / "outputs/gvhmr/raw_cctv"))
     ap.add_argument("--min_frames_frac", type=float, default=0.15)
     ap.add_argument("--overwrite", action="store_true")
     a = ap.parse_args()
