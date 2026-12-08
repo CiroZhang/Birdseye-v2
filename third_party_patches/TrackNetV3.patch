@@ -1,0 +1,31 @@
+diff --git a/predict.py b/predict.py
+index 3fed350..7515288 100644
+--- a/predict.py
++++ b/predict.py
+@@ -100,7 +100,7 @@ if __name__ == '__main__':
+     parser.add_argument('--traj_len', type=int, default=8, help='length of trajectory to draw on video')
+     args = parser.parse_args()
+ 
+-    num_workers = args.batch_size if args.batch_size <= 16 else 16
++    num_workers = 0  # Windows: worker processes cannot pickle the in-memory frames
+     video_file = args.video_file
+     video_name = video_file.split('/')[-1][:-4]
+     video_range = args.video_range if args.video_range else None
+@@ -154,7 +154,7 @@ if __name__ == '__main__':
+             print(f'Video length: {dataset.video_len}')
+         else:
+             # Sample all frames from video
+-            frame_list = generate_frames(args.video_file)
++            frame_list = [cv2.resize(f, (WIDTH, HEIGHT), interpolation=cv2.INTER_AREA) for f in generate_frames(args.video_file)]  # pre-resize: 4K frames make the dataset crawl
+             dataset = Shuttlecock_Trajectory_Dataset(seq_len=seq_len, sliding_step=seq_len, data_mode='heatmap', bg_mode=bg_mode,
+                                                  frame_arr=np.array(frame_list)[:, :, :, ::-1], padding=True)
+             data_loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, drop_last=False)
+@@ -179,7 +179,7 @@ if __name__ == '__main__':
+             
+         else:
+             # Sample all frames from video
+-            frame_list = generate_frames(args.video_file)
++            frame_list = [cv2.resize(f, (WIDTH, HEIGHT), interpolation=cv2.INTER_AREA) for f in generate_frames(args.video_file)]  # pre-resize: 4K frames make the dataset crawl
+             dataset = Shuttlecock_Trajectory_Dataset(seq_len=seq_len, sliding_step=1, data_mode='heatmap', bg_mode=bg_mode,
+                                                  frame_arr=np.array(frame_list)[:, :, :, ::-1])
+             data_loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, drop_last=False)

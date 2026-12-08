@@ -1,0 +1,57 @@
+{
+ "tag": "rgbscratch_w32_refit",
+ "input": "rgb",
+ "cfg": {
+  "epochs": 60,
+  "bs": 32,
+  "lr": 0.0005,
+  "wd": 0.05,
+  "ls": 0.1,
+  "jitter": 2,
+  "heads": 4,
+  "W": 32,
+  "d": 192,
+  "L": 4,
+  "drop": 0.1
+ },
+ "refit": true,
+ "frames": "C:\\Users\\sshuser\\desktop\\Birdseye-v2\\data\\bfmd\\frames128",
+ "runs": [
+  {
+   "seed": 0,
+   "epoch": 40,
+   "test_acc": 0.7627482555018786,
+   "test_macro_f1": 0.6674302717890122,
+   "sel": {
+    "epoch": 40,
+    "loss": 0.5999452187380659,
+    "sel_acc": 0.729176814417925,
+    "sel_f1": 0.5754945650606055
+   }
+  },
+  {
+   "seed": 1,
+   "epoch": 45,
+   "test_acc": 0.7713365539452496,
+   "test_macro_f1": 0.6635584963505502,
+   "sel": {
+    "epoch": 45,
+    "loss": 0.557237872289955,
+    "sel_acc": 0.7169995129079396,
+    "sel_f1": 0.580273960871852
+   }
+  },
+  {
+   "seed": 2,
+   "epoch": 48,
+   "test_acc": 0.7686527106816962,
+   "test_macro_f1": 0.664603601885004,
+   "sel": {
+    "epoch": 48,
+    "loss": 0.5459495115717616,
+    "sel_acc": 0.7247929858743303,
+    "sel_f1": 0.5686752885603718
+   }
+  }
+ ]
+}
