@@ -754,7 +754,7 @@
     const e = [];
     for (let t = 0; t < D.T; t++) {
       const a = D.shuttle[t], b = D.student.shuttle[t];
-      if (a && b && D.label[t] === 1) e.push(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+      if (a && b && (!D.label || D.label[t] === 1)) e.push(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
     }
     e.sort((x, y) => x - y); return e.length ? (100 * e[e.length >> 1]).toFixed(1) : null;
   }
@@ -772,12 +772,12 @@
     $("ovBlock").hidden = T_; $("dispNote").hidden = T_; $("statCard").hidden = !T_;
     $("vidTitle").textContent = T_ ? "Four synchronised cameras (teacher only)" : "Broadcast video";
     $("statTitle").textContent = T_ ? "This rally, as training labels" : "This rally, checked from the side camera";
-    $("statNote").textContent = T_ ? "Training rallies. In teacher view: gold shuttle = certified label, grey = left out."
+    $("statNote").textContent = T_ ? (D.label ? "Training rallies. In teacher view: gold shuttle = certified label, grey = left out." : "Training-match rallies. Every frame the teacher reconstructs becomes a training label.")
                                    : D.train ? "Median distance from the 3D result to the fixed side camera's sight-lines, a camera the network never sees. Lower is better. Every held-out match is doubles, so this singles rally is from a training match."
                                    : "Median distance from the 3D result to the fixed side camera's sight-lines, a camera the network never sees. Lower is better.";
     const s = D.stats, ag = T_ && D.student ? agreeCm() : null;
     $("stats").innerHTML = T_ ? [
-      ["certified", `${s.labelled_frac}<small>%</small>`, "of flight frames"],
+      ...(s.labelled_frac != null ? [["certified", `${s.labelled_frac}<small>%</small>`, "of flight frames"]] : [["length", (D.T / D.fps).toFixed(1), `s · ${D.singles ? "singles" : "doubles"}`]]),
       ["hits", D.hits.length, "found by the teacher"],
       ag != null ? ["student", `${ag}<small> cm</small>`, "from the teacher's shuttle"] : ["length", (D.T / D.fps).toFixed(1), `s · ${D.singles ? "singles" : "doubles"}`],
     ].map(([k, v, sub]) => `<div class="stat"><div class="v">${v}</div><div class="k">${k} · ${sub}</div></div>`).join("") : [
@@ -809,7 +809,7 @@
     const strip = () => {
       const list = idx;
       $("rallies").innerHTML = list.map((r, i) => `<button class="rally" data-uid="${r.uid}"><b>${r.name || `Rally ${i + 1}`}</b>
-        <small>${r.players <= 2 ? "singles" : "doubles"} · ${r.sec} s${MODE === "teacher" ? ` · ${r.labelled}% labelled` : ""}</small></button>`).join("");
+        <small>${r.players <= 2 ? "singles" : "doubles"} · ${r.sec} s${MODE === "teacher" && r.labelled != null ? ` · ${r.labelled}% labelled` : ""}</small></button>`).join("");
       document.querySelectorAll(".rally").forEach((b) => b.onclick = () => load(b.dataset.uid));
       return list;
     };

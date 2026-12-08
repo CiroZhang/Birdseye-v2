@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Birdseye · checked from a second camera</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root { --ink: #1f2328; --ink-2: #4a525c; --ink-3: #7a838e; --line: #e4e7eb; --soft: #f5f6f8; --accent: #1d6b4c; color-scheme: light; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: #ffffff; color: var(--ink); }
+  body { font: 15px/1.5 "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 18px max(16px, env(safe-area-inset-left, 0px)); }
+  body.embed { padding-top: 10px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 10px; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 700; }
+  header p { margin: 0; color: var(--ink-2); font-size: 14px; }
+  body.embed header { display: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13.5px;
+          color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; line-height: 1.3; }
+  .chip:hover { border-color: #c9cfd6; }
+  .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .chip small { color: inherit; opacity: .7; font-size: 12px; }
+  .meth .chip.on { background: #fff; color: var(--ink); border-color: #9aa3ad; }
+  .meth .chip:not(.on) { opacity: .5; }
+  .meth .chip:not(.on) .sw { filter: grayscale(1); }
+  .sw { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,.55); flex: none; }
+  .sw.ring { background: transparent !important; border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px #1f2328; }
+  .k { font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); margin-right: 2px; }
+  .views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 820px) { .views { grid-template-columns: minmax(0, 1fr); } }
+  .view { min-width: 0; }
+  .view h2 { font-size: 14px; font-weight: 600; margin: 0 0 6px; display: flex; justify-content: space-between; gap: 8px; }
+  .view h2 span { color: var(--ink-3); font-weight: 400; }
+  .stage { position: relative; aspect-ratio: 16 / 9; max-width: 100%; background: #111; border-radius: 8px; overflow: hidden; }
+  .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage video { object-fit: fill; }
+  .stage .zoomnote { position: absolute; left: 8px; bottom: 6px; font-size: 11.5px; color: #fff; background: rgba(0,0,0,.45); padding: 1px 7px; border-radius: 6px; }
+  .ctl { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
+  .ctl button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; cursor: pointer; display: grid; place-items: center; flex: none; }
+  .ctl button svg { width: 15px; height: 15px; fill: currentColor; }
+  .ctl input[type=range] { flex: 1; min-width: 0; accent-color: var(--ink); }
+  .ctl .t { font: 12.5px "JetBrains Mono", ui-monospace, monospace; color: var(--ink-3); min-width: 74px; text-align: right; }
+  .scores { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--ink-2); margin-top: 6px; }
+  .scores b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .scores .sw { display: inline-block; vertical-align: -1px; margin-right: 5px; }
+  .note { font-size: 13px; color: var(--ink-3); margin-top: 6px; max-width: 70ch; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 13px; background: rgba(0,0,0,.35); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Checked from a camera the method never sees</h1>
+  <p>Each method's 3D output, drawn into the input view and into the held-out view that scores it. <a href="../">Project page</a></p>
+</header>
+
+<div class="bar" id="rallies"></div>
+<div class="bar meth" id="methods"><span class="k">show</span></div>
+
+<div class="views">
+  <div class="view"><h2><b id="v0">Input view</b><span>what every method is given</span></h2>
+    <div class="stage" id="s0"><video id="vid0" muted playsinline preload="auto"></video><canvas id="c0"></canvas></div></div>
+  <div class="view"><h2><b id="v1">Held-out view</b><span>never seen; white rings = its own detections</span></h2>
+    <div class="stage" id="s1"><video id="vid1" muted playsinline preload="auto"></video><canvas id="c1"></canvas><div id="loading">loading…</div></div></div>
+</div>
+
+<div class="ctl">
+  <button id="play" aria-label="Play"><svg id="icPlay" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg><svg id="icPause" viewBox="0 0 24 24" style="display:none"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button>
+  <input type="range" id="scrub" min="0" max="1" step="1" value="0" aria-label="Frame">
+  <span class="t" id="time">0.00 s</span>
+</div>
+<div class="scores" id="scores"></div>
+<p class="note" id="note"></p>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const Q = Object.fromEntries(new URLSearchParams(location.search));
+if (Q.embed) document.body.classList.add("embed");
+const M = {
+  birdseye:    { name: "Birdseye", color: "#ffd23f", kind: "both" },
+  birdseye_da: { name: "Birdseye + DroneData", color: "#ff8a1f", kind: "both" },
+  monotrack:   { name: "MonoTrack", color: "#ef4fd6", kind: "shuttle" },
+  freetrack:   { name: "FreeTrack", color: "#3fc6ff", kind: "shuttle" },
+  tram:        { name: "TRAM", color: "#ff5a5a", kind: "players" },
+  gvhmr:       { name: "GVHMR", color: "#a98bff", kind: "players" },
+};
+const ORDER = ["birdseye", "birdseye_da", "monotrack", "freetrack", "tram", "gvhmr"];
+const SKEL = [[0,1],[0,2],[0,3],[1,4],[2,5],[4,7],[5,8],[3,6],[6,9],[9,12],[12,15],[9,13],[9,14],[13,16],[14,17],[16,18],[17,19],[18,20],[19,21]];
+const TRAIL = 10;
+let IDX = [], D = null, frame = 0, playing = false, on = new Set(ORDER), showDet = true;
+const vids = [$("vid0"), $("vid1")], cvs = [$("c0"), $("c1")];
+
+function sizeCanvas(c) {
+  const r = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  return [w, h, dpr];
+}
+function dot(g, x, y, r, fill, ring) {
+  g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI);
+  if (ring) { g.lineWidth = r * 0.55; g.strokeStyle = "#ffffff"; g.stroke(); g.lineWidth = 1.2; g.strokeStyle = "rgba(0,0,0,.8)";
+              g.beginPath(); g.arc(x, y, r + r * 0.3, 0, 2 * Math.PI); g.stroke(); return; }
+  g.fillStyle = fill; g.fill(); g.lineWidth = Math.max(1, r * 0.3); g.strokeStyle = "rgba(0,0,0,.75)"; g.stroke();
+}
+function diamond(g, x, y, r, fill) {
+  g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath();
+  g.fillStyle = fill; g.fill(); g.lineWidth = Math.max(1, r * 0.28); g.strokeStyle = "rgba(0,0,0,.75)"; g.stroke();
+}
+function draw() {
+  if (!D) return;
+  const t = Math.max(0, Math.min(D.T - 1, Math.round(frame)));
+  ["in", "ref"].forEach((v, vi) => {
+    const [w, h, dpr] = sizeCanvas(cvs[vi]); const g = cvs[vi].getContext("2d");
+    g.clearRect(0, 0, w, h);
+    const S = Math.max(w, h) / 900 * dpr;  // marker scale
+    const P = (p) => [p[0] * w, p[1] * h];
+    const inside = (p) => p && p[0] > -0.05 && p[0] < 1.05 && p[1] > -0.05 && p[1] < 1.05;
+    // detections of this view (input: the shuttle track it was given; held-out: its own shuttle + ankles)
+    if (showDet) {
+      const dd = D.det[v];
+      if (dd.f) for (const p of dd.f[t] || []) if (p) { const [x, y] = P(p); dot(g, x, y, 5.5 * S, null, true); }
+      if (dd.s && dd.s[t]) { const [x, y] = P(dd.s[t]); dot(g, x, y, 6.5 * S, null, true); }
+    }
+    for (const k of ORDER) {
+      if (!on.has(k) || !D.methods[k]) continue;
+      const m = D.methods[k][v], col = M[k].color;
+      if (m.j && k.startsWith("birdseye")) {  // the skeleton, thin
+        for (const [lw, sc] of [[3.4, "rgba(0,0,0,.7)"], [1.7, col]]) {  // dark outline under the colour: readable on any jersey
+          g.lineWidth = lw * S; g.strokeStyle = sc; g.lineCap = "round";
+          for (const J of m.j[t] || []) { if (!J) continue;
+            g.beginPath(); for (const [a, b] of SKEL) { g.moveTo(J[2*a] * w, J[2*a+1] * h); g.lineTo(J[2*b] * w, J[2*b+1] * h); } g.stroke(); }
+        }
+      }
+      if (m.f) for (const p of m.f[t] || []) if (inside(p)) { const [x, y] = P(p); diamond(g, x, y, 5.5 * S, col); }
+      if (m.s) {
+        g.lineWidth = 2 * S; g.strokeStyle = col; g.globalAlpha = 0.7; g.beginPath(); let st = false;
+        for (let i = Math.max(0, t - TRAIL); i <= t; i++) { const p = m.s[i]; if (!inside(p)) { st = false; continue; }
+          const [x, y] = P(p); st ? g.lineTo(x, y) : g.moveTo(x, y); st = true; }
+        g.stroke(); g.globalAlpha = 1;
+        if (inside(m.s[t])) { const [x, y] = P(m.s[t]); dot(g, x, y, 5 * S, col); }
+      }
+    }
+  });
+  $("scrub").value = t; $("time").textContent = (t / D.fps).toFixed(2) + " s";
+}
+function tick() {
+  if (playing && D) {
+    const ct = vids[0].currentTime; frame = ct * D.fps;
+    if (Math.abs(vids[1].currentTime - ct) > 1.5 / D.fps) vids[1].currentTime = ct;
+    if (vids[0].ended || frame >= D.T - 1) { frame = 0; seek(0); vids.forEach((v) => v.play()); }
+  }
+  draw(); requestAnimationFrame(tick);
+}
+function seek(f) { frame = f; vids.forEach((v) => { v.currentTime = f / (D ? D.fps : 25) + 0.001; }); }
+function setPlay(p) {
+  playing = p; $("icPlay").style.display = p ? "none" : ""; $("icPause").style.display = p ? "" : "none";
+  if (p) { seek(frame); vids.forEach((v) => v.play().catch(() => {})); } else vids.forEach((v) => v.pause());
+}
+$("play").onclick = () => setPlay(!playing);
+$("scrub").oninput = (e) => { setPlay(false); seek(+e.target.value); };
+window.addEventListener("keydown", (e) => {
+  if (e.key === " ") { e.preventDefault(); setPlay(!playing); }
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { setPlay(false); seek(Math.max(0, Math.min(D.T - 1, Math.round(frame) + (e.key === "ArrowRight" ? 1 : -1)))); }
+});
+
+function methodChips() {
+  const el = $("methods"); el.innerHTML = '<span class="k">show</span>';
+  for (const k of ORDER) {
+    if (!D.methods[k]) continue;
+    const b = document.createElement("button"); b.className = "chip" + (on.has(k) ? " on" : "");
+    b.innerHTML = `<i class="sw" style="background:${M[k].color}"></i>${M[k].name}<small>${M[k].kind === "both" ? "shuttle · players" : M[k].kind}</small>`;
+    b.onclick = () => { on.has(k) ? on.delete(k) : on.add(k); b.classList.toggle("on"); };
+    el.appendChild(b);
+  }
+  const b = document.createElement("button"); b.className = "chip" + (showDet ? " on" : "");
+  b.innerHTML = `<i class="sw ring"></i>camera's own detections`;
+  b.onclick = () => { showDet = !showDet; b.classList.toggle("on"); }; el.appendChild(b);
+}
+function scores(e) {
+  const s = e.scores || {}, parts = [];
+  for (const k of ORDER) { const r = s[k]; if (!r || !D.methods[k]) continue;
+    const bits = [r.shuttle != null ? `shuttle <b>${r.shuttle}</b> cm` : null, r.player != null ? `players <b>${r.player}</b> cm` : null].filter(Boolean).join(" · ");
+    parts.push(`<span><i class="sw" style="background:${M[k].color}"></i>${M[k].name}: ${bits}</span>`); }
+  $("scores").innerHTML = parts.length ? `<span class="k">this rally, held-out view</span>${parts.join("")}` : "";
+  $("note").textContent = e.set === "cctv"
+    ? "Held-out CCTV match. Every method gets the same broadcast detections and calibration. In the input view they all agree with the picture; the side camera shows where each one actually put the shuttle and the players' feet."
+    : "DroneData, a venue and viewpoint the CCTV-trained model never saw. Birdseye is zero-shot; Birdseye + DroneData has adapted to other DroneData matches' footage without labels. The top drone shows the depth the back drone cannot.";
+}
+async function load(id) {
+  setPlay(false); $("loading").hidden = false;
+  const e = IDX.find((x) => x.id === id);
+  D = await (await fetch(`r/${id}.json`)).json();
+  $("v0").textContent = D.views[0][0].toUpperCase() + D.views[0].slice(1); $("v1").textContent = D.views[1][0].toUpperCase() + D.views[1].slice(1);
+  vids[0].src = `r/${id}_in.mp4`; vids[1].src = `r/${id}_ref.mp4`;
+  $("scrub").max = D.T - 1;
+  methodChips(); scores(e);
+  document.querySelectorAll("#rallies .chip").forEach((b) => b.classList.toggle("on", b.dataset.id === id));
+  await Promise.race([Promise.all(vids.map((v) => new Promise((r) => { if (v.readyState >= 2) r(); else v.addEventListener("loadeddata", r, { once: true }); }))),
+                      new Promise((r) => setTimeout(r, 4000))]);
+  $("loading").hidden = true;
+  const f0 = e.f0 != null ? e.f0 : Math.round(D.T * 0.35); seek(f0);
+}
+(async () => {
+  IDX = await (await fetch("r/index.json")).json();
+  $("rallies").innerHTML = '<span class="k">rally</span>' + IDX.map((e) => `<button class="chip" data-id="${e.id}">${e.set === "cctv" ? "CCTV" : "DroneData"}<small>${e.label || e.id}</small></button>`).join("");
+  document.querySelectorAll("#rallies .chip").forEach((b) => b.onclick = () => load(b.dataset.id));
+  window.addEventListener("resize", draw);
+  requestAnimationFrame(tick);
+  load(Q.r && IDX.some((e) => e.id === Q.r) ? Q.r : IDX[0].id);
+})();
+</script>
+</body>
+</html>
