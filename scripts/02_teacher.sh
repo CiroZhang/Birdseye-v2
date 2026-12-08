@@ -23,7 +23,7 @@ for n in 3 4; do python src/teacher/hit_video_train.py infer outputs/cctv/hitvid
 # average the two models' per-frame probabilities -> outputs/cctv/hitvid_lead34/key_probs   [inline in the original run]
 # decode hits (HD threshold 0.85 as in the paper) -> outputs/cctv/hits_all.json
 HV_DIR=hitvid_lead34 HP_TRACK=mv HP_TEACH=teach_best HP_DENSE=1 python src/teacher/hit_pick.py   # [UNCONFIRMED args: needed the lost gt_hits_mv.json]
-HV_DIR=hitvid_lead34 HP_TRACK=mv HP_TEACH=teach_best HD_PRIOR=0.5 HD_SAME=-2 python src/teacher/hit_decode.py outputs/cctv/hits_all.json $(cat $U)
+HV_DIR=hitvid_lead34 HP_TRACK=mv HP_TEACH=teach_best HD_PRIOR=0.5 HD_SAME=-2 python src/teacher/hit_decode.py --label outputs/cctv/gt_hits_key147.json outputs/cctv/hits_all.json $(cat $U)
 python -c "import json; H=json.load(open('outputs/cctv/hits_all.json')); json.dump({u:[[int(h[0]),int(h[1])] for h in v] for u,v in H.items()}, open('outputs/cctv/hits_all_fk.json','w'))"
 
 ## players triangulated from broadcast + side (start point), close-up self-calibration
