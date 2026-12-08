@@ -25,12 +25,12 @@ src/
     stroke/               stroke recognition on BFMD and FineBadminton-20K (Table 2)
     qa/                   FBBench question answering (Table 3)
   visualization/          site exports: 3D viewer, teacher viewer, reprojection figure
-scripts/                  00_setup.sh ... 06_qa.sh -- the whole pipeline in order, exact settings
+scripts/                  00_setup.sh ... 06_qa.sh -- the whole pipeline in order, exact settings;
+                          TrackNetV3.patch (Windows + 4K loading fix, applied by 00_setup.sh)
 results/                  the paper's result files (per-rally errors, stroke scores)
   other_view/{students,baselines}   stroke/{bfmd,finebadminton}   qa/ (pending: rerun on the final student)
 annotations/              the only hand-made inputs: train/test split, close-up court clicks, 147-rally hit answer key,
                           rally lists, stroke-test keep lists
-third_party_patches/      local change to TrackNetV3
 ```
 
 `data/`, `outputs/` and `third_party/` are not in git (videos, intermediate files, checkpoints, other repos).
