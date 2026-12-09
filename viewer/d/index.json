@@ -1,31 +1,7 @@
 [
  {
-  "uid": "d1026_0085",
-  "name": "Naraoka vs Popov",
-  "sec": 21.1,
-  "players": 2,
-  "hits": 20,
-  "train": true,
-  "shuttle_cm": 17.2,
-  "player_cm": 5.7,
-  "n_shuttle": 220,
-  "n_player": 867
- },
- {
-  "uid": "d1026_0321",
-  "sec": 13.6,
-  "players": 4,
-  "hits": 18,
-  "train": false,
-  "shuttle_cm": 11.8,
-  "player_cm": 6.2,
-  "n_shuttle": 148,
-  "n_player": 961,
-  "name": "Luo / Wang vs Nakade / Takahashi"
- },
- {
   "uid": "sf_0541",
-  "sec": 17.7,
+  "sec": 17.8,
   "players": 2,
   "hits": 14,
   "train": true,
@@ -34,18 +10,6 @@
   "n_shuttle": 170,
   "n_player": 772,
   "name": "Gunawan vs Antonsen"
- },
- {
-  "uid": "d1026_0316",
-  "sec": 21.2,
-  "players": 4,
-  "hits": 24,
-  "train": false,
-  "shuttle_cm": 17.0,
-  "player_cm": 7.5,
-  "n_shuttle": 170,
-  "n_player": 1577,
-  "name": "Luo / Wang vs Nakade / Takahashi"
  },
  {
   "uid": "d1026_0258",
@@ -60,6 +24,66 @@
   "name": "Okuhara vs Wang Zhiyi"
  },
  {
+  "uid": "d1026_0554",
+  "sec": 7.8,
+  "players": 2,
+  "hits": 6,
+  "train": true,
+  "shuttle_cm": 6.6,
+  "player_cm": 7.6,
+  "n_shuttle": 57,
+  "n_player": 332,
+  "name": "Gunawan vs Weng Hongyang"
+ },
+ {
+  "uid": "sf_0174",
+  "sec": 12.0,
+  "players": 2,
+  "hits": 9,
+  "train": true,
+  "shuttle_cm": 14.5,
+  "player_cm": 5.0,
+  "n_shuttle": 77,
+  "n_player": 350,
+  "name": "Miyazaki vs Wang Zhiyi"
+ },
+ {
+  "uid": "sf_0239",
+  "sec": 13.0,
+  "players": 4,
+  "hits": 12,
+  "train": true,
+  "shuttle_cm": 13.9,
+  "player_cm": 5.7,
+  "n_shuttle": 43,
+  "n_player": 870,
+  "name": "Nakade / Takahashi vs Hirota / Sakuramoto"
+ },
+ {
+  "uid": "sf_0454",
+  "sec": 11.6,
+  "players": 2,
+  "hits": 14,
+  "train": true,
+  "shuttle_cm": 12.4,
+  "player_cm": 6.7,
+  "n_shuttle": 118,
+  "n_player": 551,
+  "name": "Lee C.Y. vs Popov"
+ },
+ {
+  "uid": "d1026_0321",
+  "sec": 13.6,
+  "players": 4,
+  "hits": 18,
+  "train": false,
+  "shuttle_cm": 11.8,
+  "player_cm": 6.2,
+  "n_shuttle": 148,
+  "n_player": 961,
+  "name": "Luo / Wang vs Nakade / Takahashi"
+ },
+ {
   "uid": "d1026_0743",
   "sec": 14.8,
   "players": 4,
@@ -69,6 +93,54 @@
   "player_cm": 6.0,
   "n_shuttle": 151,
   "n_player": 1196,
+  "name": "Nomura / Shimogami vs Tee / Yap"
+ },
+ {
+  "uid": "sf_0357",
+  "sec": 20.6,
+  "players": 4,
+  "hits": 22,
+  "train": false,
+  "shuttle_cm": 10.8,
+  "player_cm": 7.2,
+  "n_shuttle": 137,
+  "n_player": 1441,
+  "name": "Feng / Huang vs Goh / Lai"
+ },
+ {
+  "uid": "sf_0841",
+  "sec": 8.8,
+  "players": 4,
+  "hits": 11,
+  "train": false,
+  "shuttle_cm": 13.5,
+  "player_cm": 6.9,
+  "n_shuttle": 103,
+  "n_player": 745,
+  "name": "Tee / Yap vs He / Ren"
+ },
+ {
+  "uid": "d1026_0715",
+  "sec": 17.6,
+  "players": 4,
+  "hits": 14,
+  "train": false,
+  "shuttle_cm": 15.5,
+  "player_cm": 6.2,
+  "n_shuttle": 131,
+  "n_player": 1280,
+  "name": "Nomura / Shimogami vs Tee / Yap"
+ },
+ {
+  "uid": "d1026_0771",
+  "sec": 9.2,
+  "players": 4,
+  "hits": 14,
+  "train": false,
+  "shuttle_cm": 14.6,
+  "player_cm": 7.2,
+  "n_shuttle": 103,
+  "n_player": 768,
   "name": "Nomura / Shimogami vs Tee / Yap"
  }
 ]
