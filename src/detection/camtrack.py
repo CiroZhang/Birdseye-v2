@@ -245,15 +245,3 @@ def reference(cams):
     return cams[grp[int(np.argsort(fs)[len(fs) // 2])]]
 
 
-def transfer(cam, ref, uv):
-    """Pixels seen by cam -> where ref would see the same rays. Exact when both share a centre (pan, tilt, zoom
-    of one camera); None when they do not (a cut to another camera: the pixels carry no depth to move them)."""
-    if cam is None or np.linalg.norm(cam.center - ref.center) > SAME_CENTRE_M:
-        return None
-    uv = np.asarray(uv, float).reshape(-1, 2)
-    ok = np.isfinite(uv).all(1)
-    out = np.full_like(uv, np.nan)
-    if ok.any():
-        c, d = cam.rays(uv[ok])
-        out[ok] = ref.project(ref.center + 10.0 * d)
-    return out

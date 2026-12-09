@@ -25,8 +25,6 @@ import freetrack_fit as FTF  # noqa: E402
 
 CLIPS = os.environ.get("CCTV_CLIPS", "D:/BirdsBench/cctv")  # data/cctv points at a moved share
 SMPL_ANK = (7, 8)
-SKEL = [(0, 1), (0, 2), (0, 3), (1, 4), (2, 5), (4, 7), (5, 8), (3, 6), (6, 9), (9, 12), (12, 15), (9, 13), (9, 14),
-        (13, 16), (14, 17), (16, 18), (17, 19), (18, 20), (19, 21)]  # SMPL-24 bones drawn (no hands/feet tips)
 CAP = {}  # the callables MonoTrack / FreeTrack return, captured as the eval code calls them
 
 

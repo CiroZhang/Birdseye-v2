@@ -13,7 +13,6 @@ MAX_GAP = 30          # frames a joint / player may be missing and still be fill
 SIGMA_KP = 1.5        # frames, 2D keypoint smoothing
 SIGMA_FOOT = 3.0      # frames, ground position smoothing (sets the lifting depth, so it must be steady)
 RACKET_LEN = 0.675    # m, typical racket (BWF max overall length 680 mm, width 230 mm)
-RACKET_HEAD = (0.29, 0.22)  # m, head length x width (stringed area max 280 x 220 mm)
 SIGMA_RACKET = 1.0    # frames, racket direction smoothing
 RACKET_HOLD = 15      # frames a racket direction is carried across missing detections
 
@@ -163,53 +162,3 @@ def _reach_box(uv):
     return x0 - 0.6 * w, y0 - 0.7 * h, x1 + 0.6 * w, y1 + 0.1 * h
 
 
-def rackets_for_tracks(cam, tracks, boxes_per_frame):
-    """Per track: racket hand (by vote), and per frame the grip point w (T,3), unit direction u (T,3)
-    and det (T,) True where a racket box was seen nearby (else the direction is carried over from
-    neighbouring detections, or taken from the forearm)."""
-    T = len(boxes_per_frame)
-    assign = [[] for _ in tracks]  # (frame, box centre)
-    for i, boxes in enumerate(boxes_per_frame):
-        for bx0, by0, bx1, by1, conf in boxes:
-            if conf < 0.25:
-                continue
-            c = np.array([(bx0 + bx1) / 2, (by0 + by1) / 2])
-            best, bd = None, 1e9
-            for k, tr in enumerate(tracks):
-                rb = _reach_box(tr["uv"][i])
-                if rb is None or not (rb[0] <= c[0] <= rb[2] and rb[1] <= c[1] <= rb[3]):
-                    continue
-                d = min(np.linalg.norm(c - tr["uv"][i, j]) for j in (9, 10) if np.isfinite(tr["uv"][i, j]).all()) \
-                    if np.isfinite(tr["uv"][i, [9, 10]]).any() else 1e8
-                if d < bd:
-                    best, bd = k, d
-            if best is not None:
-                assign[best].append((i, c))
-    for k, tr in enumerate(tracks):
-        votes = [np.argmin([np.linalg.norm(c - tr["uv"][i, j]) if np.isfinite(tr["uv"][i, j]).all() else 1e9
-                            for j in (9, 10)]) for i, c in assign[k]]
-        hand = (9, 10)[int(np.round(np.mean(votes)))] if votes else 10
-        elbow = hand - 2
-        w = tr["X"][:, hand]
-        wp = tr["Xp"][:, hand]  # direction is measured on the image plane, where the box is
-        u_det = np.full((T, 3), np.nan)
-        for i, c in assign[k]:
-            if not np.isfinite(wp[i]).all() or not np.isfinite(tr["foot"][i]).all():
-                continue
-            h = lift_at_depth(cam, c, tr["foot"][i])
-            d = h - wp[i]
-            if 0.12 < np.linalg.norm(d) < 1.0:
-                u_det[i] = d / np.linalg.norm(d)
-        det = np.isfinite(u_det).all(1)
-        u = _fill(np.arange(T), u_det, max_gap=2 * RACKET_HOLD)
-        forearm = w - tr["X"][:, elbow]
-        forearm /= np.linalg.norm(forearm, axis=1, keepdims=True) + 1e-9
-        # far from any detection: fall back to the forearm direction
-        near = np.zeros(T, bool)
-        for i in np.where(det)[0]:
-            near[max(0, i - RACKET_HOLD):i + RACKET_HOLD + 1] = True
-        u[~near] = forearm[~near]
-        u = _smooth(u, SIGMA_RACKET)
-        u /= np.linalg.norm(u, axis=1, keepdims=True) + 1e-9
-        tr.update(racket_hand=hand, racket_w=w, racket_u=u, racket_det=det, racket_near=near)
-    return tracks
