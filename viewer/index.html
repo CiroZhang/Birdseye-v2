@@ -782,7 +782,7 @@
     $("vidTitle").textContent = T_ ? "Four synchronised cameras (teacher only)" : "Broadcast video";
     $("statTitle").textContent = T_ ? "This rally, as training labels" : "This rally, checked from the side camera";
     $("statNote").textContent = T_ ? (D.label ? "Training rallies. In teacher view: gold shuttle = certified label, grey = left out." : "Training-match rallies. Every frame the teacher reconstructs becomes a training label.")
-                                   : D.train ? "Median distance from the 3D result to the fixed side camera's sight-lines, a camera the network never sees. Lower is better. This rally is from a training match but was itself kept out of training."
+                                   : D.train ? "Median distance from the 3D result to the fixed side camera's sight-lines, a camera the network never sees. Lower is better."
                                    : "Median distance from the 3D result to the fixed side camera's sight-lines, a camera the network never sees. Lower is better.";
     const s = D.stats, ag = T_ && D.student ? agreeCm() : null;
     $("stats").innerHTML = T_ ? [
@@ -821,7 +821,7 @@
     const strip = () => {
       const list = idx;
       $("rallies").innerHTML = list.map((r, i) => `<button class="rally" data-uid="${r.uid}"><b>${r.name || `Rally ${i + 1}`}</b>
-        <small>${MODE !== "teacher" && r.train != null ? (r.train ? "training match · " : "held-out match · ") : ""}${r.players <= 2 ? "singles" : "doubles"} · ${r.sec} s${MODE === "teacher" && r.labelled != null ? ` · ${r.labelled}% labelled` : ""}</small></button>`).join("");
+        <small>${r.sec} s${MODE === "teacher" && r.labelled != null ? ` · ${r.labelled}% labelled` : ""}</small></button>`).join("");
       document.querySelectorAll(".rally").forEach((b) => b.onclick = () => load(b.dataset.uid));
       return list;
     };

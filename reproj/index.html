@@ -79,6 +79,7 @@
 const $ = (id) => document.getElementById(id);
 const Q = Object.fromEntries(new URLSearchParams(location.search));
 if (Q.embed) document.body.classList.add("embed");
+const SHOW = Q.show === "shuttle" || Q.show === "players" ? Q.show : "both";  // ?show=shuttle | players
 const M = {
   birdseye:    { name: "Birdseye", color: "#ffd23f", kind: "both" },
   birdseye_da: { name: "Birdseye + DroneData", color: "#ff8a1f", kind: "both" },
@@ -87,7 +88,8 @@ const M = {
   tram:        { name: "TRAM", color: "#ff5a5a", kind: "players" },
   gvhmr:       { name: "GVHMR", color: "#a98bff", kind: "players" },
 };
-const ORDER = ["birdseye", "birdseye_da", "monotrack", "freetrack", "tram", "gvhmr"];
+const ORDER_ALL = ["birdseye", "birdseye_da", "monotrack", "freetrack", "tram", "gvhmr"];
+const ORDER = ORDER_ALL.filter((k) => SHOW === "both" || M[k].kind === "both" || M[k].kind === SHOW);
 const SKEL = [[0,1],[0,2],[0,3],[1,4],[2,5],[4,7],[5,8],[3,6],[6,9],[9,12],[12,15],[9,13],[9,14],[13,16],[14,17],[16,18],[17,19],[18,20],[19,21]];
 const TRAIL = 10;
 let IDX = [], D = null, frame = 0, playing = false, on = new Set(ORDER), showDet = true;
@@ -121,21 +123,21 @@ function draw() {
     // detections of this view (input: the shuttle track it was given; held-out: its own shuttle + ankles)
     if (showDet) {
       const dd = D.det[v];
-      if (dd.f) for (const p of dd.f[t] || []) if (p) { const [x, y] = P(p); dot(g, x, y, 5.5 * S, null, true); }
-      if (dd.s && dd.s[t]) { const [x, y] = P(dd.s[t]); dot(g, x, y, 6.5 * S, null, true); }
+      if (dd.f && SHOW !== "shuttle") for (const p of dd.f[t] || []) if (p) { const [x, y] = P(p); dot(g, x, y, 5.5 * S, null, true); }
+      if (dd.s && dd.s[t] && SHOW !== "players") { const [x, y] = P(dd.s[t]); dot(g, x, y, 6.5 * S, null, true); }
     }
     for (const k of ORDER) {
       if (!on.has(k) || !D.methods[k]) continue;
       const m = D.methods[k][v], col = M[k].color;
-      if (m.j && k.startsWith("birdseye")) {  // the skeleton, thin
+      if (m.j && SHOW !== "shuttle") {  // the skeleton, thin
         for (const [lw, sc] of [[3.4, "rgba(0,0,0,.7)"], [1.7, col]]) {  // dark outline under the colour: readable on any jersey
           g.lineWidth = lw * S; g.strokeStyle = sc; g.lineCap = "round";
           for (const J of m.j[t] || []) { if (!J) continue;
             g.beginPath(); for (const [a, b] of SKEL) { g.moveTo(J[2*a] * w, J[2*a+1] * h); g.lineTo(J[2*b] * w, J[2*b+1] * h); } g.stroke(); }
         }
       }
-      if (m.f) for (const p of m.f[t] || []) if (inside(p)) { const [x, y] = P(p); diamond(g, x, y, 5.5 * S, col); }
-      if (m.s) {
+      if (m.f && SHOW !== "shuttle") for (const p of m.f[t] || []) if (inside(p)) { const [x, y] = P(p); diamond(g, x, y, 5.5 * S, col); }
+      if (m.s && SHOW !== "players") {
         g.lineWidth = 2 * S; g.strokeStyle = col; g.globalAlpha = 0.7; g.beginPath(); let st = false;
         for (let i = Math.max(0, t - TRAIL); i <= t; i++) { const p = m.s[i]; if (!inside(p)) { st = false; continue; }
           const [x, y] = P(p); st ? g.lineTo(x, y) : g.moveTo(x, y); st = true; }
@@ -171,7 +173,7 @@ function methodChips() {
   for (const k of ORDER) {
     if (!D.methods[k]) continue;
     const b = document.createElement("button"); b.className = "chip" + (on.has(k) ? " on" : "");
-    b.innerHTML = `<i class="sw" style="background:${M[k].color}"></i>${M[k].name}<small>${M[k].kind === "both" ? "shuttle · players" : M[k].kind}</small>`;
+    b.innerHTML = `<i class="sw" style="background:${M[k].color}"></i>${M[k].name}<small>${SHOW !== "both" ? "" : M[k].kind === "both" ? "shuttle · players" : M[k].kind}</small>`;
     b.onclick = () => { on.has(k) ? on.delete(k) : on.add(k); b.classList.toggle("on"); };
     el.appendChild(b);
   }
@@ -182,7 +184,7 @@ function methodChips() {
 function scores(e) {
   const s = e.scores || {}, parts = [];
   for (const k of ORDER) { const r = s[k]; if (!r || !D.methods[k]) continue;
-    const bits = [r.shuttle != null ? `shuttle <b>${r.shuttle}</b> cm` : null, r.player != null ? `players <b>${r.player}</b> cm` : null].filter(Boolean).join(" · ");
+    const bits = [r.shuttle != null && SHOW !== "players" ? `shuttle <b>${r.shuttle}</b> cm` : null, r.player != null && SHOW !== "shuttle" ? `players <b>${r.player}</b> cm` : null].filter(Boolean).join(" · ");
     parts.push(`<span><i class="sw" style="background:${M[k].color}"></i>${M[k].name}: ${bits}</span>`); }
   $("scores").innerHTML = parts.length ? `<span class="k">this rally, held-out view</span>${parts.join("")}` : "";
   $("note").textContent = e.set === "cctv"

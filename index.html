@@ -41,6 +41,7 @@
   .wide { max-width: 1440px; }
   .reproj { margin: 30px 0 6px; width: min(1408px, calc(100vw - 32px)); position: relative; left: 50%; transform: translateX(-50%); }
   .reproj .frame { background: #ffffff; border: 1px solid var(--line); }
+  .reproj .reproj-h { margin: 18px 0 8px; }
   .reproj .frame iframe { height: 700px; }
   @media (max-width: 1140px) { .reproj .frame iframe { height: 640px; } }
   @media (max-width: 820px) { .reproj .frame iframe { height: 1060px; } }
@@ -238,12 +239,15 @@
       footage of five other DroneData matches (2D detections and physics only).</p>
   </div>
   <div class="wide reproj">
-    <div class="frame"><iframe src="reproj/?embed=1" title="Reprojection into the held-out camera" loading="lazy" allow="fullscreen"></iframe></div>
+    <h3 class="reproj-h">Shuttle</h3>
+    <div class="frame"><iframe src="reproj/?embed=1&amp;show=shuttle" title="Shuttle, reprojected into the held-out camera" loading="lazy" allow="fullscreen"></iframe></div>
+    <h3 class="reproj-h">Players</h3>
+    <div class="frame"><iframe src="reproj/?embed=1&amp;show=players" title="Players, reprojected into the held-out camera" loading="lazy" allow="fullscreen"></iframe></div>
     <p class="caption"><b>What those numbers look like.</b> Each method's own 3D output, drawn back into the input view
       (left) and into the held-out camera that scores it (right; white rings are that camera's own detections). In the
       input view every method fits the picture; only the second camera shows where each one actually put the shuttle
       and the players' feet. Rallies are typical ones, picked so every method's error is close to its median.
-      <a href="reproj/">Open full screen &rarr;</a></p>
+      Full screen: <a href="reproj/?show=shuttle">shuttle &rarr;</a> &middot; <a href="reproj/?show=players">players &rarr;</a></p>
   </div>
   <div class="narrow">
     <h3>The 3D state as an input for stroke classification</h3>
