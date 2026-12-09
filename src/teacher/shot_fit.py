@@ -1,8 +1,9 @@
 """Shot-by-shot 3D shuttle from the detected hits: every shot is one free flight (gravity + air drag) from the hitter's
 racket to the next hitter's racket, fitted to what every camera sees.
 
-Given the rally's hits and hitters (src/teacher/hit_decode.py HD_HITS: [[TV frame, multi-camera track]]), the unknowns are
-the 3D contact point of every hit and the launch velocity of every shot (the last shot flies on until the track ends).
+Given the rally's hits and hitters (src/teacher/hit_decode.py --label, as hits_all_fk.json: [[TV frame, multi-camera
+track]]), the unknowns are the 3D contact point of every hit and the launch velocity of every shot (the last shot flies
+on until the track ends).
 Residuals, robust (soft L1):
   - every camera's shuttle detection against the simulated flight (TV and side refined tracks; player cameras' streak
     peaks, the peak nearest the flight once a first fit exists),
@@ -23,7 +24,6 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # 
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 pass  # paths set with ROOT
 import body_mv as BM  # noqa: E402
-import mv_people as MP  # noqa: E402
 import mv_wrist as MW  # noqa: E402
 import shuttle3d as S3  # noqa: E402
 
@@ -33,7 +33,7 @@ SIG_PX = {"tv": 4.0, "side": 4.0, "p1": 15.0, "p2": 15.0}
 PX_SCALE = 3.0          # soft-L1 scale in sigmas: detections further off than this count less (wrong detections)
 SIG_LINK = 0.03         # m: a shot ends at the next contact point
 REACH = (0.42, 0.62)    # m: racket head centre from the wrist holding it (grip 7 cm past the wrist + 0.47 m to the head)
-SIG_REACH = float(os.environ.get("SF_SIG_REACH", "0.05"))
+SIG_REACH = 0.01        # m
 BODY = os.environ.get("SF_BODY", "body_mvt")   # the drawn bodies (src/teacher/body_mv.py): the hitter's wrists come from them
 FLOOR_REACH = 1.7       # m: contact from the hitter's floor point when no wrist is seen
 SIG_NET = 0.05
@@ -44,15 +44,11 @@ OUT = os.path.join(ROOT, "outputs", "cctv", os.environ.get("SF_OUT", "shot_fit")
 
 class Rally:
     def __init__(s, uid, hits):
-        import cctv_tri as CT
         import cctv_teach as CTE
         s.uid = uid; s.hits = sorted((int(f), int(k)) for f, k in hits)
         s.wr = MW.Wrists(uid); s.pe = s.wr.pe; s.m = s.wr.m; s.T = len(s.m["foot"])
         s.obs = []                                     # (camera dict, TV time, pixel (2,), view)
-        drop = set(filter(None, os.environ.get("SF_DROP", "").split(",")))  # cameras left out (held-out checks)
         for v, tr in s.wr.shut.items():                # refined TV / side tracks, keyed by TV frame
-            if v in drop:
-                continue
             for f, px in tr.items():
                 k = s.pe.frame_of(v, f); cam = s.pe.views[v][0](k) if k is not None else None
                 if cam is not None and 0 <= f < s.T:
@@ -204,8 +200,6 @@ def fit(uid, hits):
     """fit with the decoded hitters, then in doubles try each hit's partner as the hitter and keep it where the flight
     explains the cameras and the racket contact better (the shuttle can only meet the true hitter's racket)"""
     out = solve(uid, hits)
-    if not os.environ.get("SF_SWAP", "1") == "1":
-        return out
     R = Rally(uid, hits); K = int(R.m["K"])
     if K < 4:
         return out

@@ -7,10 +7,10 @@ joints, each player's racket (grip at the racket-hand wrist, head 0.47 m along t
 (SMOOTH frames) so the page does not shimmer; nothing is moved towards any reference.
 The side-view cross-check of the rally (results/recon_xview, cctv_t3.json) is copied in as its stats.
 
-usage: ARCH=rallyphys STUDENT=1 BODY24=20 B24_SHAPE=5 FREE_S=1 TAG=t3 \
-       python src/visualization/export_viewer3d.py OUT_DIR uid [uid ...]
+usage: env <student env, as scripts/04_other_view.sh> TAG=sd0 python src/visualization/export_viewer3d.py OUT_DIR uid [uid ...]
+       (XV_TAG: the side-camera scores' tag, default TAG; NOVIDEO=1 keeps the clips)
 """
-import json, os, shutil, subprocess, sys
+import json, os, subprocess, sys
 
 import numpy as np
 
@@ -22,8 +22,8 @@ import rallynet as RN  # noqa: E402
 from court import NET_Y  # noqa: E402
 import imageio_ffmpeg  # noqa: E402
 
-SMOOTH = int(os.environ.get("SMOOTH", "3"))
-CONTACT = os.environ.get("CONTACT", "1") == "1"  # display-only racket-to-shuttle easing at hits
+SMOOTH = 3
+CONTACT = True  # display-only racket-to-shuttle easing at hits (recorded in each rally's "display")
 L_WRIST, R_WRIST = 20, 21  # SMPL-24
 
 
@@ -39,7 +39,7 @@ def smooth(x, ok, k=SMOOTH):
 
 
 def contact_swing24(S, J, u, pres, hits, hand, fps, sd=3.0, k=9, max_lean=0.35, max_gap=3.0):
-    """Display only (as tools/export_rallynet_viewer.contact_swing, on SMPL-24): around each hit the hitter's racket
+    """Display only (on SMPL-24): around each hit the hitter's racket
     head is eased onto the shuttle (Gaussian in time, sd frames) by re-solving shoulder -> elbow -> wrist with the
     arm's own bone lengths and elbow bend; a contact beyond reach leans the body towards it (<= max_lean m)."""
     from export_rallynet_viewer import _two_bone, _unit
@@ -213,9 +213,8 @@ def student_rally(model, uid, k0=0, T=None, det=False, st="cctv"):
     us = np.stack([smooth(u[:, q], pres[:, q]) for q in range(P)], 1)
     us = us / (np.linalg.norm(us, axis=-1, keepdims=True) + 1e-9)
     Ss = smooth(S, np.ones(T, bool), k=max(1, SMOOTH - 1))
-    if CONTACT:
-        hh = [{"f": int(k), "slot": int(np.argmax(hp[k]))} for k in pk]
-        Js, us = contact_swing24(Ss, Js, us, pres, hh, hand, fps)
+    hh = [{"f": int(k), "slot": int(np.argmax(hp[k]))} for k in pk]
+    Js, us = contact_swing24(Ss, Js, us, pres, hh, hand, fps)
     from export_rallynet_viewer import face_normals
     players = []
     for q in range(P):

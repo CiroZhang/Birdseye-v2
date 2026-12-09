@@ -1,20 +1,21 @@
 """FBBench QA with one model and one training protocol across input representations.
 
 Model: Qwen2.5-VL-7B-Instruct + LoRA (rank 16, language model only), fine-tuned on FBBench-style questions generated
-from FineBadminton-20K (tools/fbqa_build.py), tested on FBBench. The model answers by scoring the option letters at
+from FineBadminton-20K (src/experiments/qa/fbqa2_build.py), tested on FBBench. The model answers by scoring the option letters at
 the first answer position (cross-entropy over the letters in training, arg-max at test), so there is no free-form
 generation to parse. COND picks what the model sees besides the question:
   none   the question and options only (what the text alone gives away)
   2d     broadcast-view 2D tracks as text: per side mid-ankle, head, wrists; the shuttle (src/experiments/qa/qa_scene.py d2)
-  3d     the Birdseye reconstruction as text: per side pelvis, wrists, racket head; the shuttle; hits (d3)
-  2d3d   both texts
+  3d     the Birdseye reconstruction as text: per side pelvis, wrists, racket head; the shuttle; hits (d3; HITS=0 drops them)
   rgb    the video: frames at RGB_FPS (src/experiments/qa/qa_frames.py), at most RGB_MAX, 448 px wide
 Scene text is sampled at RATE Hz, lowered for long clips so a scene has at most MAX_LINES lines. A training question
-sees only its window (meta.clip_s); an FBBench question the whole clip.
+sees only its window (meta.clip_s); an FBBench question the whole clip. FBBench's roundcount task is left out of the test.
+Training: 2 epochs, AdamW lr 1e-4, 16 questions per step, warmup + cosine; the adapter with the best validation accuracy
+is scored on FBBench.
 
-usage: COND=3d python src/experiments/qa/qa_train.py train|eval|zeroshot   (env HF_HOME, OUT, EPOCHS, LR, ...)
-out  <OUT>/<COND>/{adapter/, eval_fbbench.jsonl, summary.json}"""
-import glob, json, math, os, random, sys, time
+usage: COND=3d python src/experiments/qa/qa_train.py   (env HF_HOME, MODEL, FBQA, SCENE_DIR, SEED)
+out  outputs/qa_runs/<COND>/{adapter/, eval_fbbench.jsonl, summary.json}"""
+import glob, json, math, os, random, time
 
 import numpy as np
 import torch
@@ -23,20 +24,18 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))  # 
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 COND = os.environ.get("COND", "3d")
 MODEL = os.environ.get("MODEL", "Qwen/Qwen2.5-VL-7B-Instruct")
-OUT = os.path.join(os.environ.get("OUT", os.path.join(ROOT, "outputs", "qa_runs")), COND + os.environ.get("SUFFIX", ""))
-EPOCHS = float(os.environ.get("EPOCHS", "2"))
-LR = float(os.environ.get("LR", "1e-4"))
-ACCUM = int(os.environ.get("ACCUM", "16"))
-RATE = float(os.environ.get("RATE", "5"))
+OUT = os.path.join(ROOT, "outputs", "qa_runs", COND)
+EPOCHS = 2.0
+LR = 1e-4
+ACCUM = 16
+RATE = 5.0
 MAX_LINES = int(os.environ.get("MAX_LINES", "300"))
-RGB_FPS = float(os.environ.get("RGB_FPS", "2"))
-RGB_MAX = int(os.environ.get("RGB_MAX", "64"))
-MAX_TOK = int(os.environ.get("MAX_TOK", "16000"))
-LIMIT = int(os.environ.get("LIMIT", "0"))  # debug: first N questions of each split
+RGB_FPS = 2.0
+RGB_MAX = 64
+MAX_TOK = 16000
 SEED = int(os.environ.get("SEED", "0"))
 FBQA = os.path.join(ROOT, "outputs", os.environ.get("FBQA", "fbqa"))
-N_TRAIN = int(os.environ.get("N_TRAIN", "0"))  # use a fixed random subset of the training questions
-SKIP_TASK = os.environ.get("SKIP_TASK", "").split(",")  # FBBench tasks left out of the test
+SKIP_TASK = ["roundcount"]  # FBBench tasks left out of the test
 FBB = os.path.join(ROOT, "data", "fbbench", "finebadmintonbenchmark")
 SCENE = os.path.join(ROOT, "outputs", os.environ.get("SCENE_DIR", "qa_scene"))
 FRAMES = os.path.join(ROOT, "outputs", "qa_frames")
@@ -71,24 +70,6 @@ def load_questions():
             te.append({"uid": it["video_uid"], "task": task, "question": qtext, "options": it["options_en"],
                        "answer": it["answer"].strip()[:1], "set": "fb", "window": None, "qid": f"{task}/{i}"})
     te = [q for q in te if q["task"] not in SKIP_TASK]
-    if os.environ.get("SHUF"):  # control: every test question gets another clip's scene (same task, another clip)
-        rng = random.Random(7)
-        for t in sorted({q["task"] for q in te}):
-            qs = [q for q in te if q["task"] == t]
-            u = [q["uid"] for q in qs]
-            p = list(range(len(qs)))
-            while any(u[p[i]] == u[i] for i in range(len(qs))):
-                i = rng.randrange(len(qs)); j = rng.randrange(len(qs)); p[i], p[j] = p[j], p[i]
-                if all(u[p[i]] != u[i] for i in range(len(qs))):
-                    break
-            for i, q in enumerate(qs):
-                q["shown"] = u[p[i]]
-    if N_TRAIN:
-        tr = random.Random(0).sample(tr, N_TRAIN)
-    if os.environ.get("N_VAL"):
-        va = random.Random(0).sample(va, int(os.environ["N_VAL"]))
-    if LIMIT:
-        tr, va, te = tr[:LIMIT], va[:LIMIT // 4], te[:LIMIT // 2]
     return tr, va, te
 
 
@@ -183,8 +164,8 @@ def video_frames(st, uid, window):
 
 def build(q, processor):
     """-> (inputs dict of tensors, letter token ids, index of the correct letter)."""
-    st, uid, win = q["set"], q.get("shown", q["uid"]), q["window"]
-    sc = scene(st, uid) if COND in ("2d", "3d", "2d3d") else None
+    st, uid, win = q["set"], q["uid"], q["window"]
+    sc = scene(st, uid) if COND in ("2d", "3d") else None
     content = []
     video = None
     if COND == "rgb":
@@ -193,9 +174,9 @@ def build(q, processor):
             content.append({"type": "video"})
         else:
             content.append({"type": "text", "text": "(video unavailable)"})
-    if COND in ("2d", "2d3d"):
+    if COND == "2d":
         content.append({"type": "text", "text": text_2d(sc, win)})
-    if COND in ("3d", "2d3d"):
+    if COND == "3d":
         content.append({"type": "text", "text": text_3d(sc, win)})
     opts = "\n".join(q["options"])
     content.append({"type": "text", "text": f"Question: {q['question']}\nOptions:\n{opts}\nAnswer with the letter only."})
@@ -222,15 +203,13 @@ def load(adapter=None, train=False):
     from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
     import transformers.integrations.sdpa_attention as SA
     SA.use_gqa_in_sdpa = lambda *a, **k: False  # this torch build runs grouped-query SDPA only with the O(n^2)-memory math kernel
-    if os.environ.get("MEM_FRAC"):
-        torch.cuda.set_per_process_memory_fraction(float(os.environ["MEM_FRAC"]))  # fail instead of paging to system RAM
     processor = AutoProcessor.from_pretrained(MODEL)
     if Q35:
         from transformers import AutoModelForImageTextToText as Cls
     else:
         Cls = Qwen2_5_VLForConditionalGeneration
     model = Cls.from_pretrained(MODEL, torch_dtype=torch.bfloat16, device_map="cuda",
-                                                               attn_implementation=os.environ.get("ATTN", "sdpa"))
+                                                               attn_implementation="sdpa")
     if adapter:
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, adapter, is_trainable=train)
@@ -346,11 +325,4 @@ def test(adapter):
 
 
 if __name__ == "__main__":
-    mode = sys.argv[1] if len(sys.argv) > 1 else "train"
-    if mode == "train":
-        train()
-    elif mode == "eval":
-        test(os.path.join(OUT, "adapter"))
-    elif mode == "zeroshot":
-        os.makedirs(OUT, exist_ok=True)
-        test(None)
+    train()

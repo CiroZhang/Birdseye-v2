@@ -1,6 +1,6 @@
 """Page for checking 100 random training questions against their clips (seed 1, about 9 per task).
 out  <preview>/qa_review/index.html + clips   (marks stay in the browser; a box shows the result to copy)"""
-import collections, html, json, os, random, subprocess, sys
+import collections, json, os, random, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import imageio_ffmpeg
 

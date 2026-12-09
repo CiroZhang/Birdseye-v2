@@ -22,35 +22,18 @@ ROOT = FV.ROOT
 HALF = 0.5
 DRONE_CALIB = os.environ.get("DRONE_CALIB", "calib")  # "calib_bc" = BirdsCourt (src/detection/drone_birdscourt.py)
 DRONE_VIMO = os.environ.get("DRONE_VIMO", "drone_vimo")
-PATCH = os.environ.get("PATCH") == "1"  # redo only the players whose gap filling adds frames, keep the rest
-
-
-def redo(tr, old_raw, T):
-    """PATCH: does gap filling give this track >10% more VIMO frames than the old run?"""
-    kp = tr["kp"][:T]
-    valid = np.isfinite(kp[:, 0, 0]) & ((kp[:, :, 2] > 0.3).sum(1) >= 5)
-    _, v = fill_box_gaps(np.zeros((len(valid), 4)), valid.copy())
-    return v.sum() >= 16 and np.isfinite(old_raw[:T, 0, 0]).sum() < 0.9 * v.sum()
 
 
 def run(model, m, r):
     dst = os.path.join(ROOT, "outputs", DRONE_VIMO, m, r + ".npz")
-    old = None
     if os.path.exists(dst):
-        if not PATCH:
-            return
-        old = dict(np.load(dst))
-        if old.get("gapfill") is not None:
-            return
+        return
     t0 = time.time()
     cam = Camera.from_dict(json.load(open(os.path.join(ROOT, "outputs", DRONE_CALIB, m, r + ".json")))["back"])
     poses = load_pose(os.path.join(ROOT, "outputs", "pose", m, r + ".npz"))
     T = len(poses)
     tracks = [smooth_track(cam, t) for t in track_players(cam, poses, np.arange(T))]
     cam_h = Camera(cam.f * HALF, cam.rvec, cam.tvec, [int(s * HALF) for s in cam.size], cam.dist)
-    if old is not None and not any(redo(tr, old["raw"][k], T) for k, tr in enumerate(tracks) if k < len(old["raw"]))             and len(tracks) <= len(old["raw"]):
-        np.savez_compressed(dst, **old, gapfill=np.int8(MAX_GAP))  # nothing to add: skip the frame extraction
-        return
     tmp = tempfile.mkdtemp(prefix="dvimo_")
     try:
         cap, files = cv2.VideoCapture(os.path.join(ROOT, "data", "videos", m, r, "(1).mp4")), []
@@ -85,9 +68,6 @@ def run(model, m, r):
                     ankle[i] = a[:, :2].mean(0)  # full-res px for the ground correction (full-res camera)
             boxes, valid = fill_box_gaps(boxes, valid)
             if valid.sum() < 16:
-                continue
-            if old is not None and k < len(old["raw"]) and np.isfinite(old["raw"][k, :T, 0, 0]).sum() >= 0.9 * valid.sum():
-                raw[k], ank[k], out[k] = old["raw"][k, :T], old["ankle"][k, :T], old["joints"][k, :T]  # gaps add little
                 continue
             res = FV.fast_inference(model, files, boxes, valid, float(cam_h.f), np.array(cam_h.size, np.float32) / 2)
             if res is None:

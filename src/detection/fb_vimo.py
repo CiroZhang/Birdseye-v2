@@ -6,7 +6,8 @@ shift the body). Native 25 fps frames (FBBench's repeated frames are dropped).
 
 Needs third_party/tram/data/smpl/SMPL_NEUTRAL.pkl (licensed) and data/pretrain/vimo_checkpoint.pth.tar.
 Run in .venv_vimo (timm 0.6.7).
-Output: outputs/fb/vimo/<uid>.npz  {top, bottom: (T,24,3) world joints (NaN = missing), frames: native idx}
+Output: outputs/<FB_SET out>/<VIMO_DIR>/<uid>.npz  {top, bottom (VIMO_N4=1: top0, top1, bottom0, bottom1):
+(T,24,3) world joints (NaN = missing), frames: native idx}. Per-frame cameras from <out>/camtrack/<uid>.json when present.
 usage: .venv_vimo/Scripts/python src/detection/fb_vimo.py [uid ...]"""
 import glob, os, shutil, sys, tempfile, time, types
 
@@ -51,9 +52,8 @@ FB_SET = os.environ.get("FB_SET", "bench")
 CLIPS = os.path.join(ROOT, "data", *{"bench": ("fbbench", "hf_video_clips_qa"), "train": ("fb20k", "clips"),
                                      "bfmd": ("bfmd", "clips"), "cctv": ("cctv", "clips")}[FB_SET])  # bfmd: BFMD singles rally clips; cctv: src/detection/cctv_rallies.py TV views
 OUT = os.path.join(ROOT, "outputs", {"bench": "fb", "train": "fb20k", "bfmd": "bfmd", "cctv": "cctv"}[FB_SET])
-CALIB_DIR = os.environ.get("CALIB_DIR", "calib_bc")  # BirdsCourt (src/detection/fb_birdscourt.py); "calib" = old fb_calibrate
+CALIB_DIR = os.environ.get("CALIB_DIR", "calib_bc")  # BirdsCourt (src/detection/fb_birdscourt.py)
 VIMO_DIR = os.environ.get("VIMO_DIR", "vimo_bc")
-CAMTRACK = os.environ.get("CAMTRACK", "1") == "1"  # use <out>/camtrack/<uid>.json per-frame cameras when present
 POSE_DIR = os.environ.get("POSE_DIR", "pose")  # "pose1280": YOLOv8x-pose at imgsz 1280 (768 missed ~1/4 of far-player frames)
 STABLE_PIX_1080 = 6.0  # v1's threshold at 1080p; scaled with image height
 MAD_K, MAX_FOOT_H = 5.0, 1.1
@@ -376,7 +376,7 @@ def main():
         keep = native_frames(video, os.path.join(OUT, "native", uid + ".json"))
         ctp = os.path.join(OUT, "camtrack", uid + ".json")
         cams = None  # per native frame (src/detection/camtrack.py): cuts, close-ups, other court cameras, pans
-        if CAMTRACK and os.path.exists(ctp):
+        if os.path.exists(ctp):
             vc = cv2.VideoCapture(video)
             raw = camtrack.load(ctp, (int(vc.get(cv2.CAP_PROP_FRAME_WIDTH)), int(vc.get(cv2.CAP_PROP_FRAME_HEIGHT))))
             cams = [raw[k] if k < len(raw) else None for k in keep]
@@ -407,7 +407,6 @@ def main():
             elif trusted:
                 sb = sbf(cam, poses[:T])
             else:
-                sys.path.insert(0, os.path.join(ROOT, "tools"))
                 from fb_calibrate import court_region
                 med = np.median(np.stack([cv2.imread(f) for f in files[::max(1, T // 15)]]), 0).astype(np.uint8)
                 sb = side_boxes_image(poses[:T], court_region(med))
@@ -418,10 +417,7 @@ def main():
                 v = sb[s]["valid"][:T]
                 joints = np.full((T, 24, 3), np.nan)
                 if v.sum() >= 16:
-                    if os.environ.get("VIMO_SLOW") == "1":  # original TRAM path (for checking fast_inference)
-                        r = model.inference(np.array(files), sb[s]["box"][:T], valid=v, frame=np.arange(T),
-                                            img_focal=float(cam.f), img_center=np.array(cam.size, np.float32) / 2)
-                    elif cams is not None:  # one run per stretch of similar focal length (a shot / a zoom level)
+                    if cams is not None:  # one run per stretch of similar focal length (a shot / a zoom level)
                         r = per_camera_inference(model, files, sb[s]["box"][:T], v, cams)
                     else:
                         r = fast_inference(model, files, sb[s]["box"][:T], v, float(cam.f), np.array(cam.size, np.float32) / 2)

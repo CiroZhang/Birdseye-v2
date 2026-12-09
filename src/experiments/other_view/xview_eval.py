@@ -2,20 +2,24 @@
 scored in the fixed side camera, which no method sees at test time.
 
 Error at a frame = distance (m) from the predicted 3D point to the side camera's ray through its own detection
-(side frame = TV frame + the session's shift; side camera in the TV world frame, tools/cctv_tri.side_camera):
-  shuttle  the refined side TrackNet track (outputs/cctv_side/refined); REF=tri keeps only side detections whose ray
-           meets a TV detection's ray within 10 cm (outputs/cctv/tri), dropping side false positives (default)
+(side frame = TV frame + the session's shift; side camera in the TV world frame, src/detection/cctv_tri.side_camera):
+  shuttle  the refined side TrackNet track (outputs/cctv_side/refined), only side detections whose ray meets a TV
+           detection's ray within 10 cm (outputs/cctv/tri), dropping side false positives
   player   mid-ankle: side YOLOv8-pose (outputs/cctv_side/pose_side) people whose ankles cast onto the court (+-0.3 m;
            singles and doubles), matched per frame to the method's players by ray distance (Hungarian, <= 2.5 m)
 Per rally the median over frames; table = median over rallies with a 95% bootstrap interval. Coverage = share of the
 reference frames a method gives a position for.
 
-methods  mt / v1 / v2fit  MonoTrack / Birdseye v1 / per-rally physics fit (as tools/cctv_baselines.py), shuttle
+methods  mt / v1 / v2fit  MonoTrack / Birdseye v1 / per-rally physics fit (baselines_one), shuttle
          tram  VIMO (TRAM) bodies, TRAM's own placement (outputs/cctv/vimo_bc *_raw), players
          v1p   same VIMO bodies, Birdseye v1's ankle ground correction (vimo_bc top/bottom), players
-         <TAG> Birdseye v2 student(s) (STUDENTS=t3,...; each with its env), shuttle + players
-out  outputs/xview/cctv_<method>.json {uid: {shuttle, shuttle_cov, player, player_cov, n_sh, n_pl}}
-usage: python src/experiments/other_view/xview_eval.py [baselines|student] [n_workers]"""
+         ft    FreeTrack (src/experiments/other_view/freetrack_fit.py), shuttle
+         gvhmr GVHMR bodies (src/experiments/other_view/gvhmr_run.py + gvhmr_extract.py), players
+         <TAG> the Birdseye student (env TAG, with its model env), shuttle + players
+DroneData (drone_*): the same scores against the top drone (players: its annotated positions, eval_players.gt_players).
+out  outputs/xview/cctv_<method>.json {uid: {shuttle, shuttle_cov, player, player_cov, n_sh, n_pl}}, outputs/xview/drone_<method>.json
+usage: python src/experiments/other_view/xview_eval.py baselines|freetrack [n_workers] | student | drone_student | drone_tram | gvhmr | drone_gvhmr
+       (XV_UIDS=uid,... scores only those rallies, saved as <TAG>_demo; REDO_ERRORS=1 keeps finished baseline rallies)"""
 import json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 
@@ -26,13 +30,11 @@ __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "s
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "third_party"))
 os.environ.setdefault("OMP_NUM_THREADS", "1")
-from court import L, W, NET_Y, Camera  # noqa: E402
+from court import L, W, Camera  # noqa: E402
 from players import load_pose, ANKLE_H  # noqa: E402
 import cctv_tri as CT  # noqa: E402
 
 OUT = os.path.join(ROOT, "outputs", "xview")
-REF = os.environ.get("REF", "tri")
-SUB = int(os.environ.get("XV_SUB", "1"))  # quick read: every SUB-th test rally, results saved as <tag>_q
 FPS = 25.0
 SMPL_ANK = (7, 8)
 COCO_ANK = (15, 16)
@@ -53,9 +55,8 @@ def side_refs(uid):
     side, shift = sc
     sh = CT.track(os.path.join(ROOT, "outputs", "cctv_side", "refined", uid + ".json"))
     sh = {k - shift: v for k, v in sh.items()}
-    if REF == "tri":
-        keep = {int(r[0]) for r in json.load(open(os.path.join(CT.OUT, uid + ".json")))["shuttle"]}
-        sh = {k: v for k, v in sh.items() if k in keep}
+    keep = {int(r[0]) for r in json.load(open(os.path.join(CT.OUT, uid + ".json")))["shuttle"]}
+    sh = {k: v for k, v in sh.items() if k in keep}
     pl = {}
     pp = os.path.join(ROOT, "outputs", "cctv_side", "pose_side", uid + ".npz")
     if os.path.exists(pp):
@@ -228,7 +229,7 @@ def student(tag):
     import train_rallynet as TR
     model = TR.load_model(tag)
     R = {}
-    uids = os.environ["XV_UIDS"].split(",") if os.environ.get("XV_UIDS") else test_uids()[::SUB]  # XV_UIDS: e.g. the viewer's rallies
+    uids = os.environ["XV_UIDS"].split(",") if os.environ.get("XV_UIDS") else test_uids()  # XV_UIDS: e.g. the viewer's rallies
     for k, uid in enumerate(uids):
         refs = side_refs(uid)
         p = os.path.join(TR.OBS, "cctv", uid + ".npz")
@@ -251,7 +252,7 @@ def student(tag):
         R[uid] = score(side, sh, pl, shuttle=shuttle, players=pls)
         if k % 50 == 0:
             print(k, uid, R[uid], flush=True)
-    name = tag + ("_demo" if os.environ.get("XV_UIDS") else "_q" if SUB > 1 else "")
+    name = tag + ("_demo" if os.environ.get("XV_UIDS") else "")
     dump({u: {name: v} for u, v in R.items()}, [name])
 
 
@@ -322,9 +323,9 @@ def drone_tram():
 def drone_student(tag):
     import train_rallynet as TR
     model = TR.load_model(tag)
-    name = tag + ("_q" if SUB > 1 else "")
+    name = tag
     R = {name: {}}
-    for m, r in list(drone_rallies())[::SUB]:
+    for m, r in drone_rallies():
         refs = drone_refs(m, r)
         p = os.path.join(TR.OBS, "drone", f"{m}__{r}.npz")
         if refs is None or not os.path.exists(p):

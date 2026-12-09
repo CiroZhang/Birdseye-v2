@@ -121,7 +121,6 @@ def limb_depth(cam, X, foot):
     known segment lengths: a segment of true length L that appears with length l on the plane sticks
     out by sqrt(L^2 - l^2). The sign is ambiguous; arms and knees are put in front of the body
     (near-side players face away from the back camera, far-side players face it). Ankles stay put."""
-    T = len(X)
     fwd = cam.R.T @ np.array([0, 0, 1.0])
     fwd[2] = 0
     fwd /= np.linalg.norm(fwd)

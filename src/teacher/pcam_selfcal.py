@@ -13,11 +13,9 @@ Time: close-up frame k = broadcast frame k + SYNC[view] (the audio sync; src/tea
 Output outputs/cctv_<view>/selfcal/<uid>.npz: rvec (Tp,3), f (Tp,), ok (Tp,), px (Tp,) median reprojection, C (3,)
 usage: python src/teacher/pcam_selfcal.py centre <view> <session>      (C from a sample of the session's rallies)
        python src/teacher/pcam_selfcal.py rally <view> uid ...          (per-frame rotation + zoom, C fixed)
-       python src/teacher/pcam_selfcal.py check <view> uid ...          (court lines: precision vs the existing calibration)
 """
 import glob, json, os, sys
 
-import cv2
 import numpy as np
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
@@ -178,41 +176,10 @@ def rally(view, uid):
     print(f"{view} {uid}: calibrated {ok.sum()}/{Tp} close-up frames, median {np.nanmedian(px[ok]) if ok.any() else np.nan:.1f} px", flush=True)
 
 
-def check(view, uid):
-    """Independent check on frames both calibrations have: project the court's line points with each and count how
-    much lands on painted white lines (the player fit never saw the lines)."""
-    from courtfit import line_mask, model_points
-    a = np.load(os.path.join(ROOT, "outputs", "cctv_" + view, "selfcal", uid + ".npz"))
-    b = np.load(os.path.join(ROOT, "outputs", "cctv_" + view, "pcam", "calib", uid + ".npz"))
-    cap = cv2.VideoCapture(os.path.join(ROOT, "data", "cctv", "clips_" + view, uid + ".mp4"))
-    pts = model_points()
-    hits = {"self": [], "old": []}
-    for k in np.where(a["ok"])[0][::5]:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(k))
-        okf, im = cap.read()
-        if not okf:
-            continue
-        m = line_mask(im)
-        if m.mean() < 0.002:  # no floor in view
-            continue
-        m = cv2.dilate(m.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
-        for name, R, f, C in (("self", Rotation.from_rotvec(a["rvec"][k]).as_matrix(), a["f"][k], a["C"]),
-                              ("old", Rotation.from_rotvec(b["rvec"][k]).as_matrix(), b["f"][k], b["C"])):
-            if not np.isfinite(f):
-                continue
-            p, z = project(R, f, C, pts)
-            v = (z > 0) & (p[:, 0] >= 0) & (p[:, 0] < W_) & (p[:, 1] >= 0) & (p[:, 1] < H_)
-            if v.sum() >= 20:
-                q = p[v].astype(int)
-                hits[name].append(m[q[:, 1], q[:, 0]].mean())
-    for n_, h in hits.items():
-        print(f"  {view} {uid} {n_}: court-line precision {np.median(h) if h else np.nan:.2f} over {len(h)} frames with floor")
-
-
 if __name__ == "__main__":
     st, view = sys.argv[1], sys.argv[2]
     if st == "centre":
         centre(view, sys.argv[3])
     else:
         for u in sys.argv[3:]:
-            {"rally": rally, "check": check}[st](view, u)
+            {"rally": rally}[st](view, u)

@@ -1,12 +1,12 @@
-"""Broadcast court calibration with BirdsCourt (github.com/CiroZhang/BirdsCourt): replaces src/detection/fb_calibrate.py's
-line search, which often snaps to the wrong painted lines (court too small, players placed too near the camera).
+"""Broadcast court calibration with BirdsCourt (github.com/CiroZhang/BirdsCourt): replaces an older line-model
+search, which often snapped to the wrong painted lines (court too small, players placed too near the camera).
 
   1. prep    per clip, the median of up to 15 court-view frames (players vanish) -> <OUT>/court_img/<uid>.jpg
   2. detect  BirdsCourt's 22 court-line points per image, run in WSL (Linux MonoTrack binary)
              -> <OUT>/court_pts/<uid>.json
   3. fit     pinhole camera (f, R, t; principal point at the centre) to the 22 points by least squares
-             -> <OUT>/calib_bc/<uid>.json  {cam, stats: {valid, rms_px, n_pts, ...}} (fb_calibrate's format)
-FB_SET=bench|train|bfmd as src/detection/fb_calibrate.py.
+             -> <OUT>/calib_bc/<uid>.json  {cam, stats: {valid, rms_px, n_pts, ...}}
+FB_SET=bench|train|bfmd|cctv (the clip set, as src/detection/fb_track.py).
   2b. retry  clips whose median image failed: RETRY_N single frames, median of the solved frames' points
   4. courtfit clips BirdsCourt could not calibrate (side / net-post / corner views it was never trained on):
              the view-agnostic line-model fit (courtfit) on the median image, else on single frames
@@ -22,7 +22,7 @@ from scipy.optimize import least_squares
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 sys.path.insert(0, ROOT)
-from court import COURT_CORNERS, Camera, draw_court, init_from_corners  # noqa: E402
+from court import Camera, draw_court, init_from_corners  # noqa: E402
 
 FB_SET = os.environ.get("FB_SET", "bench")
 CLIPS = os.path.join(ROOT, "data", *{"bench": ("fbbench", "hf_video_clips_qa"), "train": ("fb20k", "clips"),

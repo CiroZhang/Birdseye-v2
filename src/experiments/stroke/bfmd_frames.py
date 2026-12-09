@@ -1,8 +1,8 @@
-"""Every frame of the BFMD rallies in KEEP, resized to SIZE x SIZE (aspect squashed, as src/experiments/stroke/bfmd_rgb_stroke.py), into
+"""Every frame of the BFMD rallies in KEEP, resized to SIZE x SIZE (128) (aspect squashed, as src/experiments/stroke/bfmd_rgb_stroke.py), into
 one uint8 memmap, for the RGB input of src/experiments/stroke/stroke3d.py (INPUT=rgb).
 
 out  data/bfmd/frames<SIZE>/frames.u8 (N, SIZE, SIZE, 3) and index.json {tag: [offset, n_frames]}
-usage: python src/experiments/stroke/bfmd_frames.py [n_workers]   (env SIZE=128, KEEP=outputs/stroke_keep_bfmd.txt)"""
+usage: python src/experiments/stroke/bfmd_frames.py [n_workers]   (env KEEP=outputs/stroke_keep_bfmd.txt, SET=bfmd|fbs)"""
 import json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 
@@ -11,7 +11,7 @@ import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
-SIZE = int(os.environ.get("SIZE", "128"))
+SIZE = 128
 SET = os.environ.get("SET", "bfmd")  # fbs: FineBadminton-20K clips (data/fb20k/clips/<match>_<KKK>.mp4)
 KEEP = os.environ.get("KEEP", os.path.join(ROOT, "outputs", f"stroke_keep_{SET}.txt"))
 CLIPS = os.path.join(ROOT, "data", *(("bfmd", "clips") if SET == "bfmd" else ("fb20k", "clips")))

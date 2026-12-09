@@ -103,7 +103,7 @@ def triangulate_px(cams, uvs):
     return r.x, np.abs(r.fun).reshape(-1, 2)
 
 
-def triangulate_track(top_cam, back_cam, top_tr, back_tr, offset, max_gap_m=0.2, max_err_px=None):
+def triangulate_track(top_cam, back_cam, top_tr, back_tr, offset, max_gap_m=0.2):
     """3D shuttle points at every top-view frame that has a back-view match at t+offset.
 
     Gate = closest-approach distance of the two viewing rays (metres). Pixel reprojection error
@@ -123,8 +123,6 @@ def triangulate_track(top_cam, back_cam, top_tr, back_tr, offset, max_gap_m=0.2,
         if gap[0] > max_gap_m:
             continue
         X, err = triangulate_px([top_cam, back_cam], [uvt, uvb])
-        if max_err_px is not None and err.max() > max_err_px:
-            continue
         if -0.3 < X[2] < 15:
             out.append({"frame": int(f), "X": X.tolist(), "gap_m": float(gap[0]),
                         "err_top_px": float(np.hypot(*err[0])), "err_back_px": float(np.hypot(*err[1]))})

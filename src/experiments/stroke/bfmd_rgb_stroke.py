@@ -1,14 +1,15 @@
-"""RGB video baseline for BFMD stroke type, on exactly the eval of src/experiments/stroke/bfmd_stroke.py (PROTOCOL=clean, SELECT=gtf1):
-same KEEP rallies and v1 rally filter, same test matches (v1's load_split), same selection matches (split_matches on
-the rest), and the same metrics at the labelled hit frames (accuracy, macro-F1 over the classes present).
+"""RGB video baseline for BFMD stroke type, on exactly the eval of src/experiments/stroke/stroke3d.py: same KEEP rallies
+and v1 rally filter, same test matches (v1's load_split), same selection matches (split_matches on the rest), and the
+same metrics at the labelled hit frames (accuracy, macro-F1 over the classes present).
 
 Model: VideoMAE-Base, Kinetics-400 fine-tuned (MCG-NJU/videomae-base-finetuned-kinetics), fully fine-tuned. Input per
 labelled hit: 16 full broadcast frames at stride 2 centred on the hit (frames f-16 .. f+14), resized to 224x224, plus
 which player hits (top/bottom) as a learned embedding added to the pooled feature. Training: horizontal flip,
-+-2 frame jitter of the centre. The epoch is picked on selection macro-F1; the test matches are scored once.
++-2 frame jitter of the centre, 12 epochs, AdamW lr 5e-5 (head 10x). The epoch is picked on selection macro-F1; the
+test matches are scored once.
 
 out  outputs/bfmd/stroke/<TAG>.json, checkpoint outputs/bfmd/stroke/<TAG>.pt
-usage: python src/experiments/stroke/bfmd_rgb_stroke.py   (env SEED=0, EPOCHS=12, BS=8, LR=5e-5, KEEP=outputs/stroke_keep_bfmd.txt,
+usage: python src/experiments/stroke/bfmd_rgb_stroke.py   (env SEED=0, BS=8, KEEP=outputs/stroke_keep_bfmd.txt, SET=bfmd|fbs,
        REFIT=1 retrains on train+selection matches for the picked number of epochs)"""
 import json, os, sys
 
@@ -25,9 +26,9 @@ sys.path.insert(0, os.path.join(ROOT, "third_party", "birdseye_v1", "action"))
 import train_final as tf  # noqa: E402  (load_split only)
 
 SEED = int(os.environ.get("SEED", "0"))
-EPOCHS = int(os.environ.get("EPOCHS", "12"))
+EPOCHS = 12
 BS = int(os.environ.get("BS", "8"))
-LR = float(os.environ.get("LR", "5e-5"))
+LR = 5e-5
 KEEP = os.environ.get("KEEP", os.path.join(ROOT, "outputs", "stroke_keep_bfmd.txt"))
 REFIT = os.environ.get("REFIT") == "1"
 SET = os.environ.get("SET", "bfmd")  # fbs: FineBadminton-20K (src/experiments/stroke/fbs_export.py layout, clips data/fb20k/clips)
@@ -50,7 +51,7 @@ STD = np.array([0.229, 0.224, 0.225], np.float32) * 255
 
 
 def split_matches(matches):
-    """tools/bfmd_stroke.split_matches (v1's rule on the non-test matches): (train, selection)."""
+    """bfmd_stroke.split_matches (v1's rule on the non-test matches): (train, selection)."""
     matches = sorted(matches)
     perm = np.random.default_rng(0).permutation(len(matches))
     n_val = max(2, len(matches) // 5)
@@ -191,8 +192,6 @@ def main():
     tr_m, sel_m = split_matches(set(mor.values()) - test_matches)
     tags = sorted(dataset["rallies"])
     tr = hits(dataset, [t for t in tags if mor[t] in tr_m], shot_to_idx)
-    if os.environ.get("LIMIT"):
-        tr = tr[:int(os.environ["LIMIT"])]
     sel = hits(dataset, [t for t in tags if mor[t] in sel_m], shot_to_idx)
     te = hits(dataset, test_tags, shot_to_idx)
     print(f"{TAG}: train {len(tr)} sel {len(sel)} test {len(te)} hits; test {sorted(test_matches)}", flush=True)

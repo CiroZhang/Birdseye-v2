@@ -9,7 +9,7 @@ back-view input (rallynet.featurize root), Hungarian, within MATCH m. Top-view k
 loss takes the better of the two labelings (ks_flip=1).
 
 Writes outputs/drone_top/student_obs/<uid>.npz with src/student/side_obs.py's keys + ks_flip (T,).
-usage: python src/student/top_obs.py [uid ...]   (default: DroneData rallies of TO_MATCHES, BD26+BD27+BD28+BD29+BD30)"""
+usage: python src/student/top_obs.py [uid ...]   (default: DroneData rallies of MATCHES, BD26+BD27+BD28+BD29+BD30)"""
 import glob, json, os, sys
 
 import numpy as np
@@ -23,7 +23,8 @@ from court import Camera  # noqa: E402
 from rally_obs import MAX_R  # noqa: E402
 
 OUT = os.path.join(ROOT, "outputs", "drone_top", "student_obs")
-MATCH = float(os.environ.get("TO_MATCH", "1.0"))  # m
+MATCH = 1.0  # m
+MATCHES = ("BD26", "BD27", "BD28", "BD29", "BD30")  # the DroneData training matches (DRONE_TRAIN of the label-free fine-tune)
 MIN_KP = 0.3
 
 
@@ -100,12 +101,12 @@ def build(uid):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    ms = tuple(x + "__" for x in os.environ.get("TO_MATCHES", "BD26+BD27+BD28+BD29+BD30").split("+"))
+    ms = tuple(x + "__" for x in MATCHES)
     uids = sys.argv[1:] or sorted(os.path.basename(p)[:-4] for p in glob.glob(os.path.join(ROOT, "outputs", "rally_obs", "drone", "*.npz"))
                                   if os.path.basename(p).startswith(ms))
     tot = 0
     for u in uids:
-        if os.path.exists(os.path.join(OUT, u + ".npz")) and not os.environ.get("TO_FORCE"):
+        if os.path.exists(os.path.join(OUT, u + ".npz")):
             continue
         try:
             o, n = build(u)

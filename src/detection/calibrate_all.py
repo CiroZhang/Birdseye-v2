@@ -28,7 +28,7 @@ SEED_BACK = Camera(2472.5, cv2.Rodrigues(_R_BACK)[0], [-3.06615641, 1.90161457, 
 SEED_TOP = init_from_corners([(190, 286), (172, 1901), (3723, 1913), (3687, 296)], SIZE, 2472.5)
 
 
-def fit_view(video, init, top):
+def fit_view(video, init):
     img = median_frame(video)
     mask = yellow_mask(img)
     c, st = fit_to_mask(init, mask, fit_f=False, fit_dist=False)
@@ -58,9 +58,9 @@ def main(matches):
                 path = os.path.join(rd, vid)
                 if not os.path.exists(path):
                     break
-                cams = [fit_view(path, prev[view], view == "top")]
+                cams = [fit_view(path, prev[view])]
                 if cams[0][1]["inlier_frac"] < 0.5:  # lost lock: retry from the reference seed
-                    cams.append(fit_view(path, SEED_TOP if view == "top" else SEED_BACK, view == "top"))
+                    cams.append(fit_view(path, SEED_TOP if view == "top" else SEED_BACK))
                 cam, st, img = max(cams, key=lambda c: c[1]["inlier_frac"])
                 res[view] = cam.to_dict()
                 res[view + "_stats"] = st

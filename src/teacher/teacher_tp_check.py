@@ -5,9 +5,8 @@ Racket: src/teacher/racket_mv.py is rerun WITHOUT the side camera's racket boxes
 camera's ray through each YOLOv8x racket box centre (conf >= 0.3), Hungarian per frame, gate 1 m, median per rally,
 median over rallies with a 95% bootstrap interval. Control row: the same wrist, racket along the forearm.
 Body: src/teacher/body_mv.py held-out side camera (median px of the fitted body vs the side keypoints, and VIMO's own).
-The configuration comes from the environment, as for the teacher run:
-  paper teacher: BMV_PCAM=selfcal BMV_TRI=1 BMV_CLOSE=1 BMV_VIMO=vimo_mv BMV_SIG_GROUND=0.03 RK_BODY=body_tp
-  old teacher:   BMV_VIMO=vimo_mv BMV_SIG_GROUND=0.03 RK_BODY=body_mvt2
+The configuration comes from the environment, as for the teacher run (src/teacher/teacher_rally.sh):
+  paper teacher: BMV_PCAM=selfcal RK_BODY=body_tp
 usage: python src/teacher/teacher_tp_check.py <tag> N   -> outputs/xview/teacher_check_<tag>.json"""
 import json, os, random, sys
 
@@ -19,7 +18,6 @@ pass  # paths set with ROOT
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("RK_TEACH", os.path.join(ROOT, "outputs", "cctv", "teach_best"))
 os.environ.setdefault("RK_HITS", os.path.join(ROOT, "outputs", "cctv", "hits_all_fk.json"))
-os.environ.setdefault("RK_SIG_GRIP", "0.03")
 import racket_mv as RM  # noqa: E402
 import body_mv as BM  # noqa: E402
 import racket_xview as RX  # noqa: E402

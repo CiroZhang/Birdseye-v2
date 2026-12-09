@@ -1,19 +1,19 @@
 """RallyNet's bodies for BFMD in Birdseye v1's layout (as src/experiments/stroke/bfmd_export.py does for VIMO), so v1's builder and
-hit + stroke trainer (src/experiments/stroke/bfmd_stroke.py) measure how much the representation carries: same classifier, same
+the stroke classifier (src/experiments/stroke/stroke3d.py) measure how much the representation carries: same classifier, same
 split, only the bodies change. RallyNet never trained on BFMD's test matches (tools/build_hit_labels.py).
 
-COCO-17 joints are written into the SMPL-24 slots v1 expects: pelvis / spine / neck / collars interpolated from
-hips and shoulders, feet = ankles, hands = wrists pushed 8 cm along the forearm. top = the far player's slot
-(y > NET_Y) with most frames, bottom = the near one.
+The student's own SMPL-24 joints (joints24) go into v1's slots. top = the far player's slot (y > NET_Y) with most
+frames, bottom = the near one. smpl24() maps COCO-17 into the SMPL-24 slots for the 2D exports (bfmd_export_2d.py,
+fbs_export.py): pelvis / spine / neck / collars interpolated from hips and shoulders, feet = ankles, hands = wrists
+pushed 8 cm along the forearm.
 
 out  data/bfmd/<OUT_SD>/<match>/joints_selfdetected.json
-usage: python src/experiments/stroke/rallynet_bfmd_export.py   (env TAG=v7, OUT_SD=rn_sd, J24=1, OWN=1 adds keys shuttle and
+usage: python src/experiments/stroke/rallynet_bfmd_export.py   (env TAG=v7, OUT_SD=rn_sd, OWN=1 adds keys shuttle and
        racket_top/racket_bottom: the student's 3D shuttle and racket head, court frame in m, and hit_top/hit_bottom: its
-       per-frame hit probability for that side's player)"""
-import glob, json, os, sys
+       per-frame hit probability for that side's player; FILL=1 keeps the student's prediction through detector gaps)"""
+import json, os, sys
 
 import numpy as np
-import torch
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
@@ -46,7 +46,6 @@ FILL = os.environ.get("FILL", "0") == "1"
 def main():
     model = TR.load_model(TAG)
     head = (lambda K: K) if TR.ARCH == "rallyphys" else RN.fix_head  # RallyPhys learns its face joints
-    use24 = os.environ.get("J24", "0") == "1"  # the student's own SMPL-24 joints (BODY24 models), not COCO-17 padded
     matches = open(os.path.join(DATA, "meta", "all_matches.txt")).read().split()
     for m in matches:
         rallies = json.load(open(os.path.join(DATA, "meta", m + ".rallies.json")))
@@ -58,8 +57,7 @@ def main():
                 continue
             f = TR.load_feats(p)
             res = TR.infer(model, f)
-            if use24:
-                res["joints"] = res["joints24"]
+            res["joints"] = res["joints24"]  # the student's own SMPL-24 joints (BODY24 models)
             n = r["end"] - r["start"] + 1
             pres = f["present"] > 0
             joints, extra = {}, {}
@@ -105,7 +103,7 @@ def main():
                             RK[gap] = rk[gap, best]
                 J = np.full((n, 24, 3), np.nan)
                 k = min(n, len(K))
-                J[:k] = K[:k] if use24 else smpl24(K[:k])
+                J[:k] = K[:k]
                 joints[side] = np.round(J, 4).tolist()
                 if OWN:
                     R = np.full((n, 3), np.nan)

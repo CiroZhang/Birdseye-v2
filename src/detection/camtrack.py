@@ -98,13 +98,6 @@ def _fit(cam, dt, truncs=(8.0, 4.0)):
     return (r, p1) if p1 > p0 else (cam, p0)
 
 
-def _flip(cam):
-    """The same picture explained from the court's other end ((x, y) -> (W - x, L - y))."""
-    A, b = np.diag([-1.0, -1.0, 1.0]), np.array([W, L, 0.0])
-    return Camera(cam.f, cv2.Rodrigues(cam.R @ A)[0].ravel(), cam.R @ b + cam.tvec, cam.size, cam.dist)
-
-
-
 def lerp(c0, c1, a):
     """Camera between two nearby ones (small motion: linear in f, rotation vector and translation)."""
     return Camera((1 - a) * c0.f + a * c1.f, (1 - a) * np.asarray(c0.rvec) + a * np.asarray(c1.rvec),
@@ -212,65 +205,6 @@ def track(frames, init=None, step=STEP, log=None):
         if log:
             log(info[-1])
     return cams, info
-
-
-def _torso_colours(frame, cam, kps):
-    """[(half, Lab colour)] of the people standing on the court: half 0 = y < NET_Y, 1 = beyond."""
-    from court import NET_Y
-    from players import players_3d
-    out = []
-    lab = None
-    for p in players_3d(cam, kps):
-        kp = p["kp"]
-        t = kp[[5, 6, 11, 12]]
-        if (t[:, 2] < 0.3).any():
-            continue
-        x0, y0 = t[:, :2].min(0).astype(int)
-        x1, y1 = t[:, :2].max(0).astype(int)
-        if x1 - x0 < 4 or y1 - y0 < 4:
-            continue
-        if lab is None:
-            lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB).astype(np.float32)
-        out.append((int(p["foot"][1] > NET_Y), lab[y0:y1, x0:x1].reshape(-1, 3).mean(0)))
-    return out
-
-
-def resolve_flips(frames, cams, info, poses, every=5):
-    """A shot calibrated on its own is folded to its own canonical end; the court looks the same from the other
-    end, so it may be the 180-degree turned world of the clip's main shot (players swapped between halves).
-    Keep each shot's frame where the players' shirt colours per court half agree with the longest shot's."""
-    good = [s for s in info if s["cam"] is not None]
-    if len(good) < 2 or poses is None:
-        return 0
-    ref = max(good, key=lambda s: s["shot"][1] - s["shot"][0])
-
-    def half_colours(s, flip):
-        acc = {0: [], 1: []}
-        for i in range(s["shot"][0], s["shot"][1], every):
-            if cams[i] is None or i >= len(poses):
-                continue
-            for half, c in _torso_colours(frames[i], _flip(cams[i]) if flip else cams[i], poses[i]):
-                acc[half].append(c)
-        return {k: np.median(v, 0) if v else None for k, v in acc.items()}
-
-    rc = half_colours(ref, False)
-    n = 0
-    for s in good:
-        if s is ref or s["cam"] != "calibrated":
-            continue
-        sc = half_colours(s, False)
-        d = {}
-        for flip in (False, True):
-            pairs = [(rc[h], sc[h ^ flip]) for h in (0, 1) if rc[h] is not None and sc[h ^ flip] is not None]
-            d[flip] = np.mean([np.linalg.norm(a - b) for a, b in pairs]) if pairs else np.inf
-        s["flip_cost"] = [round(float(d[False]), 1), round(float(d[True]), 1)]
-        if d[True] < d[False]:
-            for i in range(*s["shot"]):
-                if cams[i] is not None:
-                    cams[i] = _flip(cams[i])
-            s["flipped"] = True
-            n += 1
-    return n
 
 
 def save(path, cams, info):

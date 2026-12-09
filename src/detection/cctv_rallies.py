@@ -3,14 +3,13 @@ from every view, synced, into its own folder. The original whole-day videos are 
 
   sync    per-minute audio cross-correlation of each view's onset envelope against the TV feed (2 min windows,
           +-15 s search), median-filtered; the feeds drift ~0.1 s over the day and the TV feed drops ~6 s once
-  rallies the TV feed's main (behind-the-court) camera: each frame's gradient image correlated with the median of
-          a known main-camera stretch; runs above 0.7, gaps < 1 s merged, >= 4 s kept (close-ups, replays and
+  rallies the TV feed's main (behind-the-court) camera, found as the day's most frequent shot: each frame's gradient
+          image correlated with the median of that shot's frames; runs above 0.7, gaps < 1 s merged, >= 4 s kept (close-ups, replays and
           crowd shots score < 0.5)
 
 Output: <session>/rallies/<session>_<k>/{tv,side,p1,p2}.mp4 + meta.json {tv_start_s, len_s, offsets_s},
         <session>/rallies/index.json
-usage: python src/detection/cctv_rallies.py <session_dir> tv=<id> side=<id> p1=<id> p2=<id> [--ref <tv seconds of main cam>]
-       (no --ref: the main camera is found as the day's most frequent shot)"""
+usage: python src/detection/cctv_rallies.py <session_dir> tv=<id> side=<id> p1=<id> p2=<id>"""
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -57,12 +56,8 @@ def auto_ref(thumbs, n=1500):
     return nz(np.median(np.stack([grad(thumbs[i]) for i in grp[:200]]), 0))
 
 
-def main_cam(thumbs, ref_s=None):
-    if ref_s is None:
-        ref = auto_ref(thumbs)
-    else:
-        i = int(ref_s * TFPS)
-        ref = nz(np.median(np.stack([grad(thumbs[k]) for k in range(i - 50, i + 50, 5)]), 0))
+def main_cam(thumbs):
+    ref = auto_ref(thumbs)
     sc = np.empty(len(thumbs), np.float32)
     for a in range(0, len(thumbs), 5000):
         g = np.stack([grad(b) for b in thumbs[a:a + 5000]])
@@ -89,11 +84,10 @@ def cut(src, start, dur, dst):
 def main():
     sess = sys.argv[1]
     views = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
-    ref_s = float(sys.argv[sys.argv.index("--ref") + 1]) if "--ref" in sys.argv else None
     name = os.path.basename(os.path.normpath(sess))
     on = {v: np.load(os.path.join(sess, i + ".onset.npy")) for v, i in views.items()}
     offs = {v: sync(on["tv"], on[v]) for v in views if v != "tv"}
-    segs = main_cam(np.load(os.path.join(sess, views["tv"] + ".thumbs.npy"), mmap_mode="r"), ref_s)
+    segs = main_cam(np.load(os.path.join(sess, views["tv"] + ".thumbs.npy"), mmap_mode="r"))
     out = os.path.join(sess, "rallies")
     os.makedirs(out, exist_ok=True)
     jobs, index = [], []

@@ -19,33 +19,19 @@ Birdseye v1 instead fit each shot independently with two hard-ish hand anchors a
 least squares. The joint chain is what lets well-observed shots fix the depth of poorly
 observed neighbours, and the robust loss keeps TrackNet false positives from dragging a shot.
 """
-import os
-
 import numpy as np
 from numba import njit
 from scipy.optimize import least_squares
 
 from court import L, NET_Y, POST_H
 
-G = np.array([0.0, 0.0, -9.81])
 V_TERM = 6.4  # m/s; measured from 3D two-view GT (tools/calibrate_drag.py: median 6.38, IQR 6.22-6.53)
 FPS = 30.0
-MIN_CONTACT = float(os.environ.get("MIN_CONTACT", "0"))  # m: lowest contact height of a hit (0 = off)
 N_GRID = 24  # trajectory samples per shot for the floor and net constraints
 NET_GAP = 0.3  # m, a hit is at least this far from the net plane on the hitter's side
 # hit anchor across the camera ray is this many times looser than along it: the contact (a racket head, known to ~0.5 m
 # sideways) pins only the depth along the ray, the pixels pin the rest (dev BD12-14 median 0.372 -> 0.355; 1 = isotropic)
-ANCHOR_ACROSS = float(os.environ.get("ANCHOR_ACROSS", "1000"))
-# hit times are free within +-HIT_SHIFT frames (sub-frame): right after a hit the shuttle moves 0.5-1 m per frame, so a
-# contact placed even half a frame off bends the whole shot; the turn in the 2D track pins the true moment (0 = fixed)
-HIT_SHIFT = float(os.environ.get("HIT_SHIFT", "0"))
-# per-side anchor sigma factors (x sigma_hand): the near hitter's racket head is the better depth cue (drone train:
-# along-ray robust std 0.56 m unbiased, far 0.82 m and +1.0 m biased)
-SIG_NEAR = float(os.environ.get("SIG_NEAR", "1"))
-SIG_FAR = float(os.environ.get("SIG_FAR", "1"))
-# hitter choice: PX_SIDE > 0 -> a hit whose nearest racket head (in the image) is closer than PX_SIDE px and less than
-# half the next candidate's distance takes that player whatever the side alternation says
-PX_SIDE = float(os.environ.get("PX_SIDE", "0"))
+ANCHOR_ACROSS = 1000.0
 
 
 @njit(cache=True)
@@ -193,30 +179,6 @@ def rest_point(cam, frames, px, lf, still=5.0):
     return _ray_point(cam, np.median(px[td:], 0), 0.0)
 
 
-TOWARD_NET = float(os.environ.get("TOWARD_NET", "0"))  # m/s: a struck shuttle leaves toward the net (soft; 0 = off)
-NET_REST = float(os.environ.get("NET_REST", "0"))  # > 0: also try a rally ending in the net; kept if this much cheaper (relative)
-
-
-def net_rest(cam, frames, px, lf, still=5.0):
-    """Where a shuttle at rest hangs if it ended in the net: its still pixel's ray where it meets the net plane, when
-    that is below the tape and between the posts (the floor point behind it would be seen through the net). Else None."""
-    from court import W
-    frames, px = np.asarray(frames, float), np.asarray(px, float)
-    i0 = int(np.searchsorted(frames, lf))
-    td = i0
-    for i in range(i0, len(frames) - 2):
-        if (np.linalg.norm(np.diff(px[i:i + 3], axis=0), axis=1) / np.diff(frames[i:i + 3]) < still).all():
-            td = i
-            break
-    c, d = cam.rays(np.median(px[td:], 0).reshape(1, 2))
-    c, d = np.ravel(c), d[0]
-    if abs(d[1]) < 1e-6:
-        return None
-    s_ = (NET_Y - c[1]) / d[1]
-    X = c + s_ * d
-    return X if s_ > 0 and 0.05 < X[2] < POST_H and -0.3 < X[0] < W + 0.3 else None
-
-
 def segment_shots(frames, hits, px=None):
     """Shots as (t_start, t_end) frame intervals between consecutive hits. The last shot ends at
     the landing (if the shuttle comes to rest in view) or the last detection. Hits up to 10 frames
@@ -232,13 +194,6 @@ def segment_shots(frames, hits, px=None):
         return [(frames[0], end)]
     bounds = list(hits) + [end]
     return [(bounds[i], bounds[i + 1]) for i in range(len(bounds) - 1) if bounds[i + 1] - bounds[i] >= 3]
-
-
-def nearest_hand(players_at, uv, cam):
-    """Hitter = player whose (projected) wrist is closest to the shuttle pixel. Returns 3D hand
-    position (racket reach not modelled) or None."""
-    c = hand_candidates(players_at, uv, cam, max_px=1e9)
-    return c[0]["hand"] if c else None
 
 
 def hand_candidates(players_at, uv, cam, max_px=300.0):
@@ -330,7 +285,7 @@ def _best_by_fit(cam, frames, px, shot, cands, **kw):
     return cands[int(np.argmin(costs))]["hand"]
 
 
-VOTE_MARGIN = float(os.environ.get("VOTE_MARGIN", "1.0"))
+VOTE_MARGIN = 1.0
 
 
 def fit_rally(cam, frames, px, shots, candidates, land=False, **kw):
@@ -341,7 +296,6 @@ def fit_rally(cam, frames, px, shots, candidates, land=False, **kw):
     floor when it ends at the detected landing (segment_shots)."""
     lf = landing_frame(frames, px) if land else None
     rest = rest_point(cam, frames, px, lf) if lf is not None and abs(shots[-1][1] - lf) < 0.5 else None
-    nrest = net_rest(cam, frames, px, lf) if NET_REST > 0 and rest is not None else None
     # candidates may carry "far_p", a hitter model's P(hitter on the far side): a confident vote over the rally's
     # shots fixes the serve side; the fit cost decides only when the vote is split (it can prefer the mirrored rally)
     vote, k = [0.0, 0.0], 0
@@ -366,20 +320,10 @@ def fit_rally(cam, frames, px, shots, candidates, land=False, **kw):
             side = s0 if k % 2 == 0 else 1 - s0
             k += 1
             same = [c for c in cands if c["side"] == side]
-            if PX_SIDE > 0 and cands[0]["px"] < PX_SIDE and (len(cands) < 2 or cands[0]["px"] < 0.5 * cands[1]["px"]):
-                same = [cands[0]]
-                if cands[0]["side"] != side:  # the image overrules the alternation: re-sync it from this hit on
-                    k += 1
             hands.append(_best_by_fit(cam, frames, px, shots[i], same, **kw))
         f = RallyFit(cam, frames, px, shots, hands, rest=rest, **kw).fit()
         if best is None or f.result.cost < best.result.cost:
             best = f
-        if nrest is not None:  # ... or the rally ended in the net: the last flight stops there (no clearance to make)
-            g = RallyFit(cam, frames, px, shots, hands, rest=nrest, net_end=True, **kw).fit()
-            if os.environ.get("NET_DEBUG"):
-                print("NETDBG floor %.2f net %.2f rest_z %.2f" % (f.result.cost, g.result.cost, nrest[2]), flush=True)
-            if g.result.cost < (1 - NET_REST) * best.result.cost:
-                best = g
     return best
 
 
@@ -398,14 +342,13 @@ def _ray_point(cam, uv, z, fallback_dist=8.0):
 class RallyFit:
     def __init__(self, cam, frames, px, shots, hands, sigma_px=4.0, sigma_cont=0.10, sigma_hand=0.6,
                  sigma_net=0.03, sigma_floor=0.05, use_continuity=True, use_net=True, robust=True, rest=None,
-                 sigma_land=0.15, net_margin=0.1, use_side=False, net_gap=0.0, net_end=False):
+                 sigma_land=0.15, net_margin=0.1, use_side=False, net_gap=0.0):
         # dev BD12-14 sweeps: sigma_land 0.15/0.3/0.6; sigma_net 0.01/0.03/0.1 with net_margin -- 0.03 cuts crossings
         # > 15 cm under the tape 36 -> 10 (oracle hits) / 98 -> 18 (detected) at no accuracy cost; 0.01 cost accuracy
         # with detected hits. use_side (hits >= NET_GAP on the hitter's side) hurt with detected hits (wrong sides);
         # net_gap (hits >= NET_GAP off the net, either side) did not help either (dev detected median 0.50 -> 0.52).
         self.cam, self.frames, self.px = cam, np.asarray(frames), np.asarray(px, float)
         self.rest, self.s_land = rest, sigma_land  # floor point the last shot comes down above
-        self.net_end = net_end  # the last shot ends in the net (rest is on the net plane): it need not clear the tape
         self.net_margin, self.net_gap = net_margin, net_gap  # m above the tape a crossing clears / a hit is off the net
         self.use_side = use_side  # hits on their hitter's side of the net, else just NET_GAP off it (part of use_net)
         self.shots, self.hands = shots, hands
@@ -423,20 +366,6 @@ class RallyFit:
         for (a, b) in shots:
             m = (self.frames >= a) & (self.frames <= b)
             self.obs.append((self.frames[m], self.px[m]))
-        # free hit times: one offset per boundary shared by two consecutive shots (tanh-bounded to +-HIT_SHIFT)
-        self.shots0 = [tuple(map(float, s_)) for s_ in shots]
-        self.free = [i for i in range(1, len(shots)) if HIT_SHIFT > 0 and abs(shots[i - 1][1] - shots[i][0]) < 1e-6]
-        span = (self.frames >= shots[0][0]) & (self.frames <= shots[-1][1])
-        self.all_f, self.all_u = self.frames[span], self.px[span]
-
-    def _times(self, params):
-        """Shot (start, end) times for these params (the fitted hit offsets applied)."""
-        sh = [list(s_) for s_ in self.shots0]
-        for k, i in enumerate(self.free):
-            d = HIT_SHIFT * np.tanh(params[6 * len(self.shots0) + k])
-            sh[i][0] += d
-            sh[i - 1][1] += d
-        return [tuple(s_) for s_ in sh]
 
     def _traj(self, params, i, ts_frames, a=None):
         p0, v0 = params[6 * i:6 * i + 3], params[6 * i + 3:6 * i + 6]
@@ -446,16 +375,8 @@ class RallyFit:
     def residuals(self, params):
         res = []
         n = len(self.shots)
-        times = self._times(params) if self.free else self.shots
-        if self.free:  # every detection belongs to the shot in flight at its time (constant residual length)
-            bnd = np.array([t[0] for t in times[1:]])
-            sid = np.searchsorted(bnd, self.all_f, side="right")
-        for i, (a, b) in enumerate(times):
-            if self.free:
-                m = sid == i
-                fr, uv = self.all_f[m], self.all_u[m]
-            else:
-                fr, uv = self.obs[i]
+        for i, (a, b) in enumerate(self.shots):
+            fr, uv = self.obs[i]
             t_eval = np.r_[fr, b, np.linspace(a, b, N_GRID)]
             Xs = self._traj(params, i, t_eval, a)
             Xo, Xend, Xgrid = Xs[:len(fr)], Xs[len(fr)], Xs[len(fr) + 1:]
@@ -472,12 +393,10 @@ class RallyFit:
                     r = r / np.linalg.norm(r)
                     al = (e @ r) * r
                     e = al + (e - al) / ANCHOR_ACROSS
-                res.append(e / (self.s_hand * (SIG_FAR if self.hands[i][1] > NET_Y else SIG_NEAR)))
+                res.append(e / self.s_hand)
             if self.use_continuity and i + 1 < n:
                 res.append((Xend - params[6 * (i + 1):6 * (i + 1) + 3]) / self.s_cont)
             res.append(np.minimum(Xgrid[:, 2], 0) / self.s_floor)  # never below the floor
-            if MIN_CONTACT > 0:  # a racket strikes it above the floor (a lift is still ~0.3 m up), never off it
-                res.append(np.atleast_1d(min(p0[2] - MIN_CONTACT, 0.0) / 0.01 if i > 0 else 0.0))
             if self.rest is not None and i == n - 1:
                 res.append((Xend[:2] - self.rest[:2]) / self.s_land)
             if self.use_net:  # fixed slots per shot (least_squares needs a constant length)
@@ -486,13 +405,10 @@ class RallyFit:
                 side = self.sides[i] if self.use_side else 0
                 gap = side * (p0[1] - NET_Y) if side else abs(p0[1] - NET_Y)  # no side known: either side will do
                 res.append(np.atleast_1d(min(gap - self.net_gap, 0.0) / self.s_net))
-                if TOWARD_NET > 0:  # a hit sends the shuttle toward the net, never back over the hitter's head
-                    vy = params[6 * i + 4]
-                    res.append(np.atleast_1d(min(vy * np.sign(NET_Y - p0[1]), 0.0) / TOWARD_NET))
                 clear = 0.0
                 dy = Xgrid[:, 1] - NET_Y
                 j = np.flatnonzero(dy[:-1] * dy[1:] <= 0)
-                if len(j) and not (self.net_end and i == n - 1):  # crosses the net plane (twice if a missed hit merged two flights): the lowest
+                if len(j):  # crosses the net plane (twice if a missed hit merged two flights): the lowest
                     w = np.where(dy[j] != dy[j + 1], dy[j] / (dy[j] - dy[j + 1] + 1e-12), 0.0)  # height there
                     clear = min(np.min((1 - w) * Xgrid[j, 2] + w * Xgrid[j + 1, 2]) - POST_H - self.net_margin, 0.0)
                 res.append(np.atleast_1d(clear / self.s_net))
@@ -528,15 +444,9 @@ class RallyFit:
 
     def fit(self, x0=None):
         x0 = self.init_params() if x0 is None else x0
-        if self.free and len(x0) == 6 * len(self.shots):
-            x0 = np.r_[x0, np.zeros(len(self.free))]
         r = least_squares(self.residuals, x0, x_scale="jac", max_nfev=300)
         self.params = r.x
         self.result = r
-        if self.free:  # adopt the fitted hit times
-            self.shots = self._times(r.x)
-            self.obs = [((self.frames >= a) & (self.frames <= b)) for a, b in self.shots]
-            self.obs = [(self.frames[m], self.px[m]) for m in self.obs]
         return self
 
     def position(self, t_frames, rest_until=None, fly_on=False):

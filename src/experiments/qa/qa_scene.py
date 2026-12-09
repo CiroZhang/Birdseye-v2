@@ -127,7 +127,7 @@ def main():
         if os.path.exists(dp):
             continue
         fps, W, H, nf = video_info(uid)
-        if nf > 4500 and os.environ.get("SKIP_LONG", "1") == "1":  # minutes-long round-count clips, not in the QA test, need tens of GB
+        if nf > 4500:  # minutes-long round-count clips, not in the QA test, need tens of GB
             continue
         vp = os.path.join(OUTS, "vimo_bc", uid + ".npz")
         d = np.load(vp) if os.path.exists(vp) else None

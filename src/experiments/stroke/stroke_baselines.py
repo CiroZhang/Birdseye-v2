@@ -4,7 +4,7 @@ inputs and recipe of the BST repository (third_party/bst, github.com/Va6lue/BST-
 
 Inputs per labelled hit, as BST's prepare_train_on_shuttleset.py (2D only, no 3D):
   joints   COCO-17 YOLOv8-pose keypoints of both players (the same tracked detections as our 2D row,
-           tools/bfmd_export_2d.side_kp), relative to each player's keypoint box centre and divided by its diagonal
+           bfmd_export_2d.side_kp), relative to each player's keypoint box centre and divided by its diagonal
   pos      each player's mid-ankle on the court plane (court calibration), divided by the court size -> [0, 1]
   shuttle  the TrackNet shuttle pixel (outputs/<set>/refined) divided by the video size -> [0, 1]
 Player 0 is the hitter, player 1 the opponent (BST instead folds the side into the class). The clip is the window of
@@ -12,11 +12,11 @@ Player 0 is the hitter, player 1 the opponent (BST instead folds the side into t
 Recipe (BST repo): AdamW, cosine schedule with 400 warm-up steps, batch 128, label smoothing 0.1, random translation
 of the joints, at most 1600 epochs, early stop after 300 without a better selection macro-F1, model at the best one.
 
-STAGE=build writes the clips (data/<set>/bst_clips_W<W>.npz); STAGE=train MODEL=bst|tempose|stgcn trains SEEDS.
+STAGE=build writes the clips (data/<set>/bst_clips_W<W>.npz); STAGE=train MODEL=bst|bst_cg_ap|tempose|stgcn trains SEEDS.
+REP=3d builds the same clips from the student's 3D instead (build3d), REP=2d3d<x> joins the 2D and 3d<x> clips (merge).
 env: BFMD_DATA_ROOT / KEEP / SD as src/experiments/stroke/stroke3d.py (they fix the hits), W (default 15), SET=bfmd|fbs"""
 import json, os, sys, time, copy
 
-os.environ.setdefault("PROTOCOL", "clean")
 import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))  # repo root
@@ -28,14 +28,6 @@ SET = os.environ.get("SET", "bfmd")
 REP = os.environ.get("REP", "2d")  # 2d: BST's own inputs; 3d: the same network on Birdseye's 3D bodies, racket, shuttle
 CLIPS = os.path.join(ROOT, "data", "bfmd" if SET == "bfmd" else "fbs",
                      f"bst_clips{'' if REP == '2d' else REP}_W{W}.npz")
-BODY_SD = os.environ.get("BODY_SD", "")  # REP=3d: take the bodies from this <sd> dir instead
-HP = json.loads(os.environ.get("HP", "{}"))  # BST size/dropout overrides (d_model, drop_p, ...), picked on selection
-XTEST = os.environ.get("XTEST", "")  # path of the other dataset's clips (same REP) for cross-broadcast testing
-# BFMD and FineBadminton-20K stroke names -> their shared classes. FB's kill subtypes are all smashes; FB's push shot
-# is mostly "flat lift", so push and lift are one class in both; BFMD press has no FB twin (dropped)
-COMMON = {"block": 0, "clear": 1, "drive": 2, "drop": 3, "drop shot": 3, "lift": 4, "net lift": 4, "push": 4,
-          "push shot": 4, "net_kill": 5, "net kill": 5, "net_shot": 6, "net shot": 6, "cross-court net shot": 6,
-          "serve": 7, "flick_serve": 7, "smash": 8, "kill": 8}
 SMPL_PARENTS = [-1, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9, 12, 13, 14, 16, 17, 18, 19, 20, 21]
 BONES3D = [(p, c) for c, p in enumerate(SMPL_PARENTS) if p >= 0] + [(20, 24), (21, 24)]  # + racket head to wrists
 OUT = os.path.join(ROOT, "outputs", "bfmd" if SET == "bfmd" else "fbs", "stroke_baselines")
@@ -73,7 +65,7 @@ def build3d():
     sets, _ = H3.S3.load()
     keys = H3.side_keys()
     vocab = json.load(open(f"{H3.S3.tf.BASE}/training_dataset_all_selfdetected.json"))["shot_type_vocab"]
-    out, cache, sd, bcache = {}, {}, BS.SRC["sd"], {}
+    out, cache, sd = {}, {}, BS.SRC["sd"]
     scale = np.array([CW, CL, 5.0])
     for name in ("train", "sel", "test"):
         J, B, P, S, L, Y, U = [], [], [], [], [], [], []
@@ -83,10 +75,6 @@ def build3d():
             if m not in cache:
                 cache = {m: json.load(open(os.path.join(sd, m, "joints_selfdetected.json")))["rallies"]}
             o = cache[m][rt]
-            if BODY_SD:  # bodies from another export (e.g. VIMO) with this export's shuttle and racket
-                if m not in bcache:
-                    bcache.clear(); bcache[m] = json.load(open(os.path.join(BODY_SD, m, "joints_selfdetected.json")))["rallies"]
-                o = dict(o, joints=bcache[m].get(rt, {}).get("joints", {}))
             fit = lambda a, k: np.concatenate([a, np.full((max(0, n - len(a)),) + a.shape[1:], np.nan)])[:n]                 if len(a) else np.full((n,) + k, np.nan)
             sh = fit(np.array(o.get("shuttle", []), float).reshape(-1, 3), (3,))
             body = {}
@@ -241,7 +229,6 @@ def _bones(j):
 
 def train(model_name, seed):
     import torch
-    import torch.nn as nn
     import torch.nn.functional as F
     from transformers import get_cosine_schedule_with_warmup
     from preparing_data.shuttleset_dataset import RandomTranslation_batch, get_bone_pairs
@@ -252,19 +239,6 @@ def train(model_name, seed):
     dev = torch.device("cuda")
     z = np.load(CLIPS)
     n_cls = int(z["n_cls"])
-    xz = np.load(XTEST) if XTEST else None  # cross-broadcast: test on another dataset's clips of the same input
-    if xz is not None:  # both label sets -> the shared classes (COMMON); clips of unshared classes dropped
-        z = {k: z[k] for k in z.files}
-        xz = {k: xz[k] for k in xz.files}
-        for d in (z, xz):
-            lut = np.array([COMMON.get(str(v), -1) for v in d["vocab"]])
-            for n in ("train", "sel", "test"):
-                y = lut[d[n + "_labels"]]
-                k = y >= 0
-                for f in [f for f in list(d) if f.startswith(n + "_")]:
-                    d[f] = d[f][k]
-                d[n + "_labels"] = y[k]
-        n_cls = len(set(COMMON.values()))
     T = 2 * W + 1
     style = "J_only" if model_name == "stgcn" else "JnB_bone"
     has_b = "train_bones" in z  # REP=3d clips carry their own (SMPL-tree) bones
@@ -280,20 +254,12 @@ def train(model_name, seed):
         return [torch.from_numpy(a).to(dev) for a in (hp.astype(np.float32), z[name + "_pos"], z[name + "_shuttle"],
                                                       z[name + "_video_len"], z[name + "_labels"])]
     tr, se, te = tensors("train"), tensors("sel"), tensors("test")
-    tx = tensors("test", xz) if xz is not None else None
-    frac = float(os.environ.get("TRAIN_FRAC", "1"))
-    if frac < 1:  # a fixed random subset of the training MATCHES (same for every representation)
-        ms = np.array([u.split("::")[0] for u in z["train_ids"]])
-        um = sorted(set(ms)); keep_m = set(np.random.RandomState(0).permutation(um)[:max(1, round(frac * len(um)))])
-        k = torch.from_numpy(np.flatnonzero([m in keep_m for m in ms])).to(dev)
-        tr = [t[k] for t in tr]
-        print(f"TRAIN_FRAC {frac}: {len(keep_m)}/{len(um)} matches, {len(k)} clips", flush=True)
-    n_epochs = int(os.environ.get("EPOCHS", "1600")); patience = int(os.environ.get("PATIENCE", "300"))
+    n_epochs, patience = 1600, 300
     bs, lr = 128, (1e-3 if model_name == "stgcn" else 5e-4)
     if model_name in ("bst", "bst_cg_ap"):
         from model.bst import BST, BST_CG_AP
         net = (BST if model_name == "bst" else BST_CG_AP)(in_dim=(nj + nb) * dim, n_class=n_cls, seq_len=T,
-                                                         depth_tem=2, depth_inter=1, **HP)
+                                                         depth_tem=2, depth_inter=1)
         fwd = lambda hp, pos, sh, vl: net(hp.flatten(-2), sh, pos, vl)
     elif model_name == "tempose":
         from model.tempose import TemPose_TF
@@ -306,7 +272,6 @@ def train(model_name, seed):
         fwd = lambda hp, pos, sh, vl: net(hp.permute(0, 4, 1, 3, 2).contiguous())
     if sdim != 2 and hasattr(net, "tcn_shuttle"):  # 3D shuttle: the same TCN on three channels
         from model.tempose import TCN
-        c = net.tcn_shuttle
         net.tcn_shuttle = TCN(sdim, [net.d_model // 2, net.d_model], 5, 0.3)
     net = net.to(dev)
     shift = RandomTranslation_batch()
@@ -346,12 +311,7 @@ def train(model_name, seed):
             break
     net.load_state_dict(best_state)
     acc, f1 = metrics(predict(te), te[-1].cpu().numpy())
-    r = {"seed": seed, "epoch": best_ep, "sel_f1": best, "test_acc": acc, "test_macro_f1": f1}
-    if tx is not None:
-        r["x_acc"], r["x_macro_f1"] = metrics(predict(tx), tx[-1].cpu().numpy())
-        print(f"XTEST {os.path.basename(XTEST)}: acc={r['x_acc']:.3f} macroF1={r['x_macro_f1']:.3f} "
-              f"(n={len(tx[-1])}) | in-domain acc={acc:.3f} macroF1={f1:.3f}", flush=True)
-    return r
+    return {"seed": seed, "epoch": best_ep, "sel_f1": best, "test_acc": acc, "test_macro_f1": f1}
 
 
 def main():
@@ -365,10 +325,6 @@ def main():
         runs.append(r)
         print(f"RESULT {tag} seed {seed}: epoch {r['epoch']} sel macroF1={r['sel_f1']:.3f} | test at true hits "
               f"acc={r['test_acc']:.3f} macroF1={r['test_macro_f1']:.3f}", flush=True)
-    if XTEST:
-        XA = np.array([r["x_acc"] for r in runs]); XF = np.array([r["x_macro_f1"] for r in runs])
-        print(f"XMEAN {tag}: acc {100 * XA.mean():.1f} +- {100 * XA.std(ddof=1):.1f}, macroF1 {100 * XF.mean():.1f} "
-              f"+- {100 * XF.std(ddof=1):.1f}", flush=True)
     A = np.array([r["test_acc"] for r in runs]); Fm = np.array([r["test_macro_f1"] for r in runs])
     sd = lambda a: 100 * a.std(ddof=1) if len(a) > 1 else 0
     print(f"MEAN {tag}: acc {100 * A.mean():.1f} +- {sd(A):.1f}, macroF1 {100 * Fm.mean():.1f} +- {sd(Fm):.1f}", flush=True)

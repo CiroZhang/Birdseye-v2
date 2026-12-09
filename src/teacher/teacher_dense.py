@@ -21,22 +21,16 @@ from scipy.sparse import lil_matrix
 
 G = np.array([0.0, 0.0, -9.81])
 V_TERM = 6.4
-SIG_PX = float(os.environ.get("T_SIG_PX", "3.0"))        # px, Cauchy scale of the reprojection residuals
-SIG_POS = float(os.environ.get("T_SIG_POS", "0.002"))    # m, position continuity frame to frame (tight: slack here is a hidden impulse)
-SIG_DV = float(os.environ.get("T_SIG_DV", "3.0"))        # m/s, scale of the L1 velocity jumps
-AIR = float(os.environ.get("T_AIR", "30.0"))             # extra cost factor of a jump out of the players' reach
-REACH = float(os.environ.get("T_REACH", "2.0"))          # m, horizontal reach around a player's feet
-# measured hit zone (129 two-view hits, CCTV sf): the shuttle is struck ~1.06 m in front of the hitter's feet (toward the
-# net) and ~0.66 m to the -x side; spread ~0.7 m. T_HITZONE=1: jumps are cheap within HZ_R of that spot (Mahalanobis)
-HITZONE = os.environ.get("T_HITZONE", "0") == "1"
-HZ_C = (-0.66, 1.06)   # m: (across x, toward net)
-HZ_S = (0.75, 0.70)    # m: spread
-HZ_R = float(os.environ.get("T_HZ_R", "2.0"))
-MAX_HIT_Z = float(os.environ.get("T_MAX_HIT_Z", "3.6"))  # m
+SIG_PX = 3.0  # px, Cauchy scale of the reprojection residuals
+SIG_POS = 0.002  # m, position continuity frame to frame (tight: slack here is a hidden impulse)
+SIG_DV = 3.0  # m/s, scale of the L1 velocity jumps
+AIR = 30.0  # extra cost factor of a jump out of the players' reach
+REACH = 2.0  # m, horizontal reach around a player's feet
+MAX_HIT_Z = 3.6  # m
 SIG_FLOOR = 0.02
-SUB = 6                                                  # RK4 sub-steps per frame
-CONF_SIGMA = float(os.environ.get("T_CONF", "0.15"))     # m
-HIT_SD = float(os.environ.get("T_HIT_SD", "0.3"))        # m, the teacher labels hits (and their absence) below this
+SUB = 6  # RK4 sub-steps per frame
+CONF_SIGMA = 0.15  # m
+HIT_SD = 0.3  # m, the teacher labels hits (and their absence) below this
 # T_DV_SPARSE=<m/s>: a last stage where a velocity jump costs log(1 + (dv/s)^2) -- about the same for any real hit, so
 # a hit is an event (racket), never a stream of small pushes (which the L1 cost allows: a "hovering" shuttle)
 DV_SPARSE = float(os.environ.get("T_DV_SPARSE", "0"))
@@ -76,7 +70,7 @@ class ObsCams:
     C, radial k1, principal point at the image centre. Behaves like a Camera for project / rays over its observations
     (row i of X is projected with pose i); subset(mask) keeps the poses of the kept observations."""
 
-    PX_SCALE = float(os.environ.get("T_PCAM_PX", "3.0"))  # x SIG_PX: per-frame calibration and sync are looser than the fixed cameras'
+    PX_SCALE = 6.0  # x SIG_PX: per-frame calibration and sync are looser than the fixed cameras'
 
     def __init__(self, R, f, C, k1, size=(864, 486)):
         self.R, self.f = np.asarray(R, float).reshape(-1, 3, 3), np.asarray(f, float).ravel()
@@ -183,13 +177,7 @@ class Problem:
 
     def reach_weight(self, P, feet):
         """1 within a player's reach, 1 + AIR beyond (smooth); also above MAX_HIT_Z."""
-        if HITZONE:
-            toward = np.sign(6.7 - feet[..., 1])  # +1 for a player on the y < net side
-            ex = (P[:, None, 0] - feet[..., 0] - HZ_C[0]) / HZ_S[0]
-            ey = ((P[:, None, 1] - feet[..., 1]) * toward - HZ_C[1]) / HZ_S[1]
-            d = np.hypot(ex, ey) * (REACH / HZ_R)  # in "REACH" units, so the sigmoid below is unchanged
-        else:
-            d = np.linalg.norm(feet - P[:, None, :2], axis=2)
+        d = np.linalg.norm(feet - P[:, None, :2], axis=2)
         d = np.where(np.isfinite(d), d, 99.0).min(1)
         if not np.isfinite(feet).any():
             d = np.zeros(len(P))
@@ -233,29 +221,16 @@ class Problem:
 
 
 def teach(V, tri=None):
-    """T_VTERM_GRID="5.8,6.4,7.0": the shuttle's terminal velocity (drag) is fitted per rally -- the solve is run for
-    each value and the lowest-cost one kept (feathers and air vary; depth in one-camera flights comes from the curve)."""
-    grid = os.environ.get("T_VTERM_GRID")
-    if not grid:
-        return _teach_global(V, tri, V_TERM)
-    best = None
-    for vt in [float(g) for g in grid.split(",")]:
-        o = _teach_global(V, tri, vt)
-        if best is None or o["cost"] < best["cost"]:
-            best = o
-    return best
-
-
-def _teach_global(V, tri, v_term):
-    """T_GLOBAL=1: also solved from the hit-graph chain (hitgraph); the lower final cost is kept (same
-    objective, so the cost decides)."""
+    """The dense solve (terminal velocity V_TERM). T_GLOBAL=1: also solved from the hit-graph chain (hitgraph); the
+    lower final cost is kept (same objective, so the cost decides)."""
+    v_term = V_TERM
     o = _teach(V, tri, v_term)
     if os.environ.get("T_GLOBAL", "0") != "1":
         return o
     import hitgraph
     allf = np.concatenate(V.frames)
     fr = np.arange(np.floor(allf.min()), np.ceil(allf.max()) + 1)
-    ch = hitgraph.chain(V, fr, 9.81 / v_term ** 2, DV_SPARSE if DV_SPARSE > 0 else float(os.environ.get("T_HG_SIG", "0.5")))
+    ch = hitgraph.chain(V, fr, 9.81 / v_term ** 2, DV_SPARSE if DV_SPARSE > 0 else 0.5)
     if ch is None:
         o["global"] = "none"
         return o
@@ -287,27 +262,11 @@ def _teach(V, tri, v_term, init=None):
     for loss, sp, dvl, sdv in stages:
         pb.px_loss, pb.sig_px, pb.dv_loss, pb.sig_dv = loss, sp, dvl, sdv
         r = least_squares(pb.residuals, x, jac_sparsity=S, x_scale=sc, method="trf", tr_solver="lsmr",
-                          max_nfev=int(os.environ.get("T_NFEV", "150")))
+                          max_nfev=150)
         x = r.x
     P, Vv = pb.unpack(r.x)
     # Laplace: 3D standard deviation per frame from the Gauss-Newton Hessian
     J = r.jac.tocsc() if hasattr(r.jac, "tocsc") else r.jac
-    sd_l1 = None
-    if DV_SPARSE > 0 and os.environ.get("T_SD_L1", "0") in ("1", "both"):
-        # the log jump cost is stiff around dv = 0 and makes the sd overconfident: the sd under the L1 jump cost at the
-        # same solution ("1": used as the sd; "both": kept as sd_l1, an extra feature for the learned confidence)
-        from scipy.optimize._numdiff import approx_derivative, group_columns
-        pb.dv_loss, pb.sig_dv = _l1, SIG_DV
-        S2 = S.tocsc()
-        J2 = approx_derivative(pb.residuals, r.x, sparsity=(S2, group_columns(S2))).tocsc()
-        if os.environ.get("T_SD_L1") == "1":
-            J = J2
-        else:
-            H2 = (J2.T @ J2).toarray()
-            try:
-                sd_l1 = np.sqrt(np.clip(np.diag(np.linalg.inv(H2 + 1e-6 * np.eye(len(H2)))).reshape(-1, 6)[:, :3].sum(1), 0, None))
-            except np.linalg.LinAlgError:
-                sd_l1 = np.full(len(fr), np.inf)
     H = (J.T @ J)
     H = H.toarray() if hasattr(H, "toarray") else H
     try:
@@ -324,7 +283,7 @@ def _teach(V, tri, v_term, init=None):
         rep.append(round(float(np.median(e)), 2) if len(e) else None)
     return {"frames": fr.tolist(), "P": P.round(4).tolist(), "V": Vv.round(3).tolist(), "sd": sd.round(4).tolist(),
             "dv": dv.round(2).tolist(), "hits": hits, "hit_mask": hit_mask, "rep_med_px": rep, "cost": float(r.cost), "nfev": int(r.nfev),
-            "v_term": v_term, **({"sd_l1": sd_l1.round(4).tolist()} if sd_l1 is not None else {}),
+            "v_term": v_term,
             "shots": [[float(fr[0]), float(fr[-1])]]}
 
 
@@ -372,187 +331,3 @@ def confidence(out, t, thr=None):
     c = np.zeros(len(t), bool)
     c[m] = np.interp(t[m], fr, sd) < thr
     return c
-
-
-# ---------------------------------------------------------------- exact chain (default teacher) -------------------
-# Physics carries depth only when it is exact: between two hits the shuttle is in free flight, no impulse at all.
-# The dense solve above only proposes hit candidates (its velocity jumps); the chain below is the model: flights of
-# gravity + drag joined at hits with sub-frame times, each hit within a player's reach, hits the data does not need
-# removed (Occam: a hit stays if removing it costs more than PRUNE).
-import shuttle3d as S3
-
-SIG_CONT = 0.01   # m, a flight ends where the next starts
-SIG_REACH = 0.10  # m
-PRUNE = float(os.environ.get("T_PRUNE", "25"))
-CAND_DV = float(os.environ.get("T_CAND_DV", "2.0"))
-
-
-class Chain:
-    """Flights i = 0..n-1 start at tau[i] (tau[0] fixed at the first frame) with state (p_i, v_i); params: first
-    flight [p(3), v(3)], each later one [tau, p(3), v(3)]."""
-
-    def __init__(self, pb, t_first, t_last):
-        self.pb, self.t0, self.t1 = pb, t_first, t_last
-        self.vt = [pb.fr[0] + idx for idx, _ in pb.obs]  # detection times per view
-        self.vpx = [px for _, px in pb.obs]
-        self.det_t = np.concatenate(self.vt)
-
-    @staticmethod
-    def cols(i):
-        return list(range(6)) if i == 0 else list(range(6 + 7 * (i - 1), 6 + 7 * i))
-
-    def split(self, x, n):
-        taus = np.r_[self.t0, x[6:6 + 7 * (n - 1)].reshape(-1, 7)[:, 0]] if n > 1 else np.array([self.t0])
-        st = [x[:6]] + [x[6 + 7 * i + 1:6 + 7 * i + 7] for i in range(n - 1)]
-        return taus, st
-
-    def positions(self, x, n, t):
-        taus, st = self.split(x, n)
-        t = np.asarray(t, float)
-        f = np.clip(np.searchsorted(taus, t, side="right") - 1, 0, n - 1)
-        P = np.empty((len(t), 3))
-        for i in np.unique(f):
-            m = f == i
-            P[m] = S3.simulate(st[i][:3], st[i][3:], (t[m] - taus[i]) / self.pb.V.fps)
-        return P
-
-    def residuals(self, x, n):
-        pb = self.pb
-        taus, st = self.split(x, n)
-        out = []
-        for j in range(len(self.vt)):
-            if len(self.vt[j]):
-                P = self.positions(x, n, self.vt[j])
-                out.append(pb.px_loss((pb.V.cams[j].project(P) - self.vpx[j]) / pb.sig_px).ravel())
-        feet = pb.feet
-        for i in range(n):
-            end = taus[i + 1] if i + 1 < n else self.t1
-            T = max(end - taus[i], 0.5) / pb.V.fps
-            X = S3.simulate(st[i][:3], st[i][3:], np.r_[np.linspace(0, T, 8), (end - taus[i]) / pb.V.fps])
-            out.append(np.minimum(X[:-1, 2], 0) / SIG_FLOOR)
-            if i + 1 < n:
-                out.append((X[-1] - st[i + 1][:3]) / SIG_CONT)
-            k = int(np.clip(round(taus[i] - pb.fr[0]), 0, len(feet) - 1))
-            d = np.linalg.norm(feet[k] - st[i][:2], axis=1)
-            d = np.nanmin(d) if np.isfinite(d).any() else 0.0
-            out.append(np.array([max(d - REACH, 0) / SIG_REACH, max(st[i][2] - MAX_HIT_Z, 0) / SIG_REACH]))
-        return np.concatenate(out)
-
-    def sparsity(self, x, n):
-        taus, _ = self.split(x, n)
-        rows = []
-        for j in range(len(self.vt)):
-            for t in self.vt[j]:
-                fs = set(np.clip(np.searchsorted(taus, [t - 1.5, t, t + 1.5], side="right") - 1, 0, n - 1))
-                c = sum((self.cols(f) for f in fs), [])
-                rows += [c, c]
-        for i in range(n):
-            rows += [self.cols(i)] * 8
-            if i + 1 < n:
-                rows += [self.cols(i) + self.cols(i + 1)] * 3
-            rows += [self.cols(i)] * 2
-        S = lil_matrix((len(rows), len(x)), dtype=int)
-        for r, c in enumerate(rows):
-            S[r, c] = 1
-        return S
-
-    def fit(self, x0, n, nfev=100, free=None):
-        """free: flight indices whose params move (default all)."""
-        taus, _ = self.split(x0, n)
-        lo = np.full(len(x0), -np.inf)
-        hi = np.full(len(x0), np.inf)
-        for i in range(1, n):  # hit times move within +-1 frame of their start value
-            lo[6 + 7 * (i - 1)] = taus[i] - 1.0
-            hi[6 + 7 * (i - 1)] = taus[i] + 1.0
-        sc = np.r_[[1, 1, 1, 10, 10, 10], np.tile([1, 1, 1, 1, 10, 10, 10], n - 1)].astype(float)
-        idx = np.arange(len(x0)) if free is None else np.array(sum((self.cols(i) for i in free), []))
-        S = self.sparsity(x0, n)[:, idx]
-        xf = x0.copy()
-
-        def res(z):
-            xf[idx] = z
-            return self.residuals(xf, n)
-        r = least_squares(res, np.clip(x0[idx], lo[idx] + 1e-6, hi[idx] - 1e-6), bounds=(lo[idx], hi[idx]),
-                          x_scale=sc[idx], jac_sparsity=S, method="trf", tr_solver="lsmr", max_nfev=nfev)
-        x = x0.copy()
-        x[idx] = r.x
-        r.full_x = x
-        return r
-
-
-def _chain_x(P, Vv, fr, taus):
-    idx = [int(np.clip(round(t - fr[0]), 0, len(fr) - 1)) for t in taus]
-    x = [P[idx[0]], Vv[idx[0]]]
-    for t, i in zip(taus[1:], idx[1:]):
-        j = min(i + 1, len(fr) - 1)  # state just after the hit
-        x.append(np.r_[t, P[i], Vv[j]])
-    return np.concatenate(x)
-
-
-def teach_chain(V, tri=None):
-    dense = teach_dense(V, tri)
-    fr = np.asarray(dense["frames"], float)
-    P, Vv, dv = np.asarray(dense["P"]), np.asarray(dense["V"]), np.asarray(dense["dv"])
-    pb = Problem(V, fr)
-    pb.px_loss, pb.sig_px = _cauchy, SIG_PX
-    dv2 = dv + np.r_[dv[1:], 0]
-    cand = [i for i in range(2, len(fr) - 2) if dv2[i] > CAND_DV and dv2[i] >= dv2[i - 1] and dv2[i] >= dv2[i + 1]]
-    keep = []
-    for i in sorted(cand, key=lambda i: -dv2[i]):  # at least 3 frames apart
-        if all(abs(i - k) >= 3 for k in keep):
-            keep.append(i)
-    taus = [fr[0]] + [fr[i] for i in sorted(keep)]
-    ch = Chain(pb, fr[0], fr[-1])
-    n = len(taus)
-    r = ch.fit(_chain_x(P, Vv, fr, taus), n)
-    x = r.full_x
-    cost = r.cost
-    # Occam: remove the weakest hits while the data does not need them
-    tried = set()
-    while n > 1:
-        tz, st = ch.split(x, n)
-        jump = [np.linalg.norm(st[i][3:] - (S3.simulate(st[i - 1][:3], st[i - 1][3:], [(tz[i] - tz[i - 1]) / V.fps, (tz[i] - tz[i - 1]) / V.fps + 1e-3])[1]
-                                              - S3.simulate(st[i - 1][:3], st[i - 1][3:], [(tz[i] - tz[i - 1]) / V.fps])[0]) / 1e-3)
-                for i in range(1, n)]
-        order = [i for i in np.argsort(jump) + 1 if round(tz[i], 1) not in tried]
-        if not order:
-            break
-        i = order[0]
-        tried.add(round(tz[i], 1))
-        x2 = np.r_[x[:6 + 7 * (i - 1)], x[6 + 7 * i:]]
-        r2 = ch.fit(x2, n - 1, nfev=40, free=[k for k in range(i - 2, i + 1) if 0 <= k < n - 1])
-        if r2.cost - cost < PRUNE:
-            x, n, cost = r2.full_x, n - 1, r2.cost
-            tried = set()
-    r = ch.fit(x, n, nfev=200)
-    r.x = r.full_x
-    tz, st = ch.split(r.x, n)
-    # Laplace: parameter covariance, propagated to each frame's position
-    J = r.jac.toarray() if hasattr(r.jac, "toarray") else r.jac
-    Cp = np.linalg.pinv(J.T @ J)
-    Pf = ch.positions(r.x, n, fr)
-    Jp = np.zeros((len(fr), 3, len(r.x)))
-    for k in range(len(r.x)):
-        if k >= 6 and (k - 6) % 7 == 0:
-            continue  # hit time: frames switch flights discontinuously; its effect is in the neighbours' states
-        e = np.zeros(len(r.x)); e[k] = 1e-4 * (10 if (k < 6 and k >= 3) or (k >= 6 and (k - 6) % 7 >= 4) else 1)
-        Jp[:, :, k] = (ch.positions(r.x + e, n, fr) - Pf) / e[k]
-    sd = np.sqrt(np.clip(np.einsum("tak,kl,tal->t", Jp, Cp, Jp), 0, None))
-    jumps = []
-    for i in range(1, n):
-        a = S3.simulate(st[i - 1][:3], st[i - 1][3:], [(tz[i] - tz[i - 1]) / V.fps, (tz[i] - tz[i - 1]) / V.fps + 1e-3])
-        jumps.append(float(np.linalg.norm(st[i][3:] - (a[1] - a[0]) / 1e-3)))
-    rep = []
-    for j, (idx, px) in enumerate(pb.obs):
-        e = np.linalg.norm(V.cams[j].project(Pf[idx]) - px, axis=1) if len(idx) else np.zeros(0)
-        rep.append(round(float(np.median(e)), 2) if len(e) else None)
-    return {"frames": fr.tolist(), "P": Pf.round(4).tolist(), "sd": sd.round(4).tolist(),
-            "hits": [float(t) for t in tz[1:]], "hit_dv": [round(j, 2) for j in jumps],
-            "params": r.x.tolist(), "n_flights": n, "rep_med_px": rep, "cost": float(r.cost),
-            "shots": [[float(tz[i]), float(tz[i + 1] if i + 1 < n else fr[-1])] for i in range(n)],
-            "candidates": len(keep)}
-
-
-teach_dense = teach
-if os.environ.get("T_CHAIN") == "1":
-    teach = teach_chain

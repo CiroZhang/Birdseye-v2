@@ -11,8 +11,6 @@ players' foot points on the court (our 2D pose + calibration; MonoTrack uses MMP
 import numpy as np
 import scipy.optimize
 
-W, L = 6.1, 13.4
-
 
 def cam_proj(cam):
     P = cam.K @ np.c_[cam.R, np.asarray(cam.tvec, float).reshape(3, 1)]

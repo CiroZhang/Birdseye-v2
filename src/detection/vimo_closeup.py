@@ -1,6 +1,6 @@
 """VIMO (TRAM) bodies from the two close-up player cameras, for the paper teacher.
 
-Each close-up camera is calibrated per frame from the triangulated players (src/detection/pcam_selfcal.py: fixed centre per
+Each close-up camera is calibrated per frame from the triangulated players (src/teacher/pcam_selfcal.py: fixed centre per
 session, per-frame rotation + focal length, `ok` where the fit holds). For every player of the multi-camera tracks
 (src/detection/mv_track.py: <view>_idx = that camera's pose detection of the player), the close-up's person box is cut from
 its YOLOv8 keypoints, VIMO runs with the calibrated focal length (one run per stretch of similar zoom,
@@ -88,8 +88,6 @@ def main():
     device = next(model.parameters()).device
     vdir = os.path.join(CLIPS, "clips_" + view)
     uids = sys.argv[2:] or sorted(os.path.basename(p)[:-4] for p in glob.glob(os.path.join(ROOT, "outputs", "cctv", "body_mvt2", "*.npz")))
-    if os.environ.get("VC_SHARD"):  # "i/n": this worker takes every n-th rally
-        i_, n_ = map(int, os.environ["VC_SHARD"].split("/")); uids = uids[i_::n_]
     od = os.path.join(ROOT, "outputs", "cctv", "vimo_" + view)
     os.makedirs(od, exist_ok=True)
     for uid in uids:
@@ -119,8 +117,8 @@ def main():
                 b, v = FV.fill_box_gaps(sb[s]["box"].copy(), sb[s]["valid"].copy())
                 v = v & np.array([c is not None for c in fill_cams(cams, v)])
                 if v.sum() >= 16:
-                    r = FV.per_camera_inference(model, files, b, v, fill_cams(cams, v), step_rel=0.25, span_rel=1.0, move_m=5.0)
                     fc = fill_cams(cams, v)
+                    r = FV.per_camera_inference(model, files, b, v, fc, step_rel=0.25, span_rel=1.0, move_m=5.0)
                     if r is not None:
                         so = model.smpl.query({"pred_rotmat": r["pred_rotmat"].float().to(device),
                                                "pred_shape": r["pred_shape"].float().to(device)}, default_smpl=True)

@@ -11,7 +11,7 @@ share of reference boxes (conf >= CONF).
 methods  <TAG>        the student's racket (its racket hand and racket direction)
          <TAG>:fore   control: the same student's racket hand, but the racket along the forearm (elbow -> wrist)
 usage: python src/experiments/other_view/racket_xview.py cctv|drone TAG [TAG ...]    out outputs/xview/racket_<set>_<TAG>[_fore].json"""
-import glob, json, os, sys
+import json, os, sys
 
 import numpy as np
 
@@ -128,47 +128,6 @@ def run(which, tag):
               f"[{np.percentile(bs, 2.5):.3f}, {np.percentile(bs, 97.5):.3f}]  cov {np.mean([x['cov'] for x in v.values()]):.2f}", flush=True)
 
 
-def tram_rackets(J):
-    """J (n,T,24,3) TRAM joints in its own placement -> (T, 2n, 3): both hands' racket centres along the forearm
-    (no racket hand is known, so both are candidates: an optimistic baseline)."""
-    out = []
-    for h in (0, 1):
-        fa = J[:, :, WRI[h]] - J[:, :, ELB[h]]
-        fa = fa / np.maximum(np.linalg.norm(fa, axis=-1, keepdims=True), 1e-6)
-        out.append(J[:, :, WRI[h]] + RK_MID * fa)
-    return np.concatenate(out, 0).transpose(1, 0, 2)
-
-
-def run_tram(which):
-    R = {}
-    if which == "drone":
-        for m, r in XV.drone_rallies():
-            refs, vp = drone_refs(m, r), os.path.join(ROOT, "outputs", "drone_vimo_bc", m, r + ".npz")
-            if refs is None or not refs[1] or not os.path.exists(vp):
-                continue
-            E, n = match(refs[0], refs[1], tram_rackets(np.load(vp)["raw"]))
-            R[f"{m}__{r}"] = {"racket": float(np.median(E)) if E else None, "cov": len(E) / n, "n": n}
-    else:
-        for uid in XV.test_uids():
-            refs, vp = cctv_refs(uid), os.path.join(ROOT, "outputs", "cctv", "vimo_n4", uid + ".npz")
-            if refs is None or not refs[1] or not os.path.exists(vp):
-                continue
-            v = np.load(vp)
-            T = int(v["frames"].max()) + 1
-            J = np.full((4, T, 24, 3), np.nan)
-            for q, h in enumerate(("top0", "top1", "bottom0", "bottom1")):
-                if h + "_raw" in v.files:
-                    J[q, v["frames"]] = v[h + "_raw"]
-            E, n = match(refs[0], refs[1], tram_rackets(J))
-            R[uid] = {"racket": float(np.median(E)) if E else None, "cov": len(E) / n, "n": n}
-    json.dump(R, open(os.path.join(ROOT, "outputs", "xview", f"racket_{which}_tram.json"), "w"))
-    s = [x["racket"] for x in R.values() if x["racket"] is not None]
-    rng = np.random.default_rng(0)
-    bs = [np.median(rng.choice(s, len(s))) for _ in range(1000)]
-    print(f"{which} tram  rallies {len(s)}  racket median {np.median(s):.3f} m [{np.percentile(bs, 2.5):.3f}, "
-          f"{np.percentile(bs, 97.5):.3f}]  cov {np.mean([x['cov'] for x in R.values()]):.2f}", flush=True)
-
-
 if __name__ == "__main__":
     for t in sys.argv[2:]:
-        run_tram(sys.argv[1]) if t == "tram" else run(sys.argv[1], t)
+        run(sys.argv[1], t)

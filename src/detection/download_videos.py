@@ -1,7 +1,7 @@
 """Download DroneData study videos (public Drive of Ding et al.) for given matches.
 Per rally: 1.mp4 = top view, (1).mp4 = back view. Skips files already present.
 usage: python src/detection/download_videos.py BD12 BD13 ..."""
-import json, os, sys, time, requests, gdown
+import os, sys, time, requests, gdown
 from gdown.download_folder import _parse_embedded_folder_view
 
 STUDY_ROOT = "1sIKIDLjyhccO_y6gXeaIkr_1gu1o0vYw"

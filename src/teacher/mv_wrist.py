@@ -3,9 +3,9 @@
 
 The shuttle at contact lies on each camera's ray through its detected pixel, so a wrist's distance to those rays needs
 no shuttle depth: the hitter's racket hand is within a racket's length of them, the partner usually is not.
-reach(f) -> (K,) smallest wrist-to-shuttle-ray distance per player over frames f-W..f+W (inf where unknown).
-usage: python src/teacher/mv_wrist.py <answer key json (multi-camera ids)>   (accuracy of the nearest-wrist hitter)"""
-import json, os, sys
+Wrists(uid).reach_all(f) -> (K,2) smallest wrist-to-shuttle-ray distances per player over frames f-W..f+W (inf where
+unknown); wrists3d(f, k) the triangulated wrists (used by src/teacher/hit_pick.py and src/teacher/shot_fit.py)."""
+import json, os
 
 import numpy as np
 
@@ -94,41 +94,3 @@ class Wrists:
                     if len(R) >= 2:
                         best[k, 1] = min(best[k, 1], max(ray_dist(X, c, d) for c, d in R))
         return best
-
-    def reach(s, f):
-        best = np.full(s.K, np.inf)
-        T = len(s.m["foot"])
-        for t in range(max(0, f - W), min(T, f + W + 1)):
-            R = s.shuttle_rays(t)
-            if len(R) < 2:                                    # one ray spans the whole court: no position
-                continue
-            for k in range(s.K):
-                for X, rms in s.wrists3d(t, k):
-                    if rms > 0.3:                             # cameras disagree: a mismatched detection
-                        continue
-                    best[k] = min(best[k], max(ray_dist(X, c, d) for c, d in R))   # must be near every camera's ray
-        return best
-
-
-def main(key):
-    GT = json.load(open(key)); ok = n = unk = 0; D = []
-    for u, hs in GT.items():
-        w = Wrists(u)
-        for f, who in hs:
-            k = int(who.split()[-1]) - 1
-            if k < 0:
-                continue
-            r = w.reach(f); n += 1
-            if not np.isfinite(r).any():
-                unk += 1; continue
-            ok += int(np.argmin(r) == k)
-            if np.isfinite(r[k]):
-                D.append(r[k])
-            if np.argmin(r) != k:
-                print(f"  {u} f{f} true {k} picked {int(np.argmin(r))} reach {np.round(r, 2)}")
-    print(f"nearest 3D wrist to the shuttle rays: right {ok}/{n - unk} ({ok / max(n - unk, 1):.0%}), no evidence {unk}/{n}; "
-          f"hitter wrist-ray distance median {np.median(D):.2f} m p90 {np.percentile(D, 90):.2f}")
-
-
-if __name__ == "__main__":
-    main(sys.argv[1])

@@ -7,7 +7,8 @@ fitted (robust least squares) to
     (grip, tip and the head disc) against each detected box matched to this player,
   - smooth motion (second difference of u),
   - a weak prior to the forearm direction (elbow -> wrist), which holds the racket where nothing sees it,
-  - contact: at each teacher hit, the hitter's head centre at the shuttle (RK_HIT=0 turns it off, for the check).
+  - contact: at each decoded hit (RK_HITS), the hitter's head centre at the teacher's shuttle, or at the shot fit's
+    contact point (RK_CONTACTS=<shot_fit dir>); RK_HIT_HARD=1 makes it a hard (squared) term instead of Cauchy.
 The racket hand of each player is the wrist its matched boxes are nearest to (a vote over the rally).
 Output outputs/cctv/<RK_DIR or racket_mv>/<uid>.npz: per slot <s>_grip, <s>_u (T,3), <s>_hand (20|21), <s>_nbox (T,4),
 <s>_hits (TV times of this player's hits).
@@ -28,14 +29,13 @@ SIG_BOX = {"tv": 4.0, "side": 4.0, "p1": 12.0, "p2": 12.0}  # px, plus 15% of th
 SIG_SMOOTH = 0.25     # second difference of the unit direction per frame
 SIG_ARM = 0.8         # deviation from the forearm direction (unit-vector difference, ~50 deg)
 SIG_HIT = 0.04        # m: head centre to shuttle at a hit
-SIG_GRIP = float(os.environ.get("RK_SIG_GRIP", "0.10"))  # m: grip away from the body's hand
+SIG_GRIP = 0.03       # m: grip away from the body's hand
 SIG_GRIP_ACC = 0.03   # m/frame^2: smoothness of that offset
 BOX_CONF = 0.3
 SLOTS = BM.SLOTS
 OUT = os.path.join(ROOT, "outputs", "cctv", os.environ.get("RK_DIR", "racket_mv"))
 TEACH = os.environ.get("RK_TEACH", os.path.join(ROOT, "outputs", "cctv", "teach"))
 BODY = os.environ.get("RK_BODY", "body_mv")
-HIT = os.environ.get("RK_HIT", "1") == "1"
 
 
 def load_boxes(p):
@@ -204,7 +204,7 @@ def teacher(uid):
 
 
 def decoded_hits(uid):
-    """RK_HITS=<json> {uid: [[frame, multi-camera track]]} (src/teacher/hit_decode.py HD_HITS): hits with their hitter's
+    """RK_HITS=<json> {uid: [[frame, multi-camera track]]} (src/teacher/hit_decode.py --label, as hits_all_fk.json): hits with their hitter's
     body slot (named as src/detection/fb_vimo.py mv_boxes does); only hits where the teacher is sure of the shuttle"""
     m = np.load(os.path.join(ROOT, "outputs", "cctv", "mv_track", uid + ".npz")); K = int(m["K"])
     side = [np.nanmedian(m["foot"][:, k, 1]) > 6.7 for k in range(K)]
@@ -218,7 +218,7 @@ def decoded_hits(uid):
             if fr[0] <= f <= fr[-1] and np.interp(f, fr, sd) < 0.06]
 
 
-def run(uid, drop=(), use_hits=HIT):
+def run(uid, drop=(), use_hits=True):
     vb = np.load(os.path.join(ROOT, "outputs", "cctv", BODY, uid + ".npz"))
     vfr = vb["frames"].astype(int); pos = {f: i for i, f in enumerate(vfr)}
     names = [s for s in SLOTS if s in vb.files and np.isfinite(vb[s][:, 0, 0]).sum() >= 10]
@@ -227,29 +227,18 @@ def run(uid, drop=(), use_hits=HIT):
     cams = box_cameras(uid, drop)
     sig = [SIG_BOX[c[0]] for c in cams]
     obs = gather(cams, Hh, Ff, None, vfr)
-    hits, Pat = teacher(uid)
+    _, Pat = teacher(uid)
     res = {"frames": vb["frames"]}
     for b, s in enumerate(names):
         ob = [o for o in obs if o[0] == b]
         hand = 1 if sum(o[7] for o in ob) >= len(ob) / 2 else 0   # racket hand: 0 left (SMPL 20), 1 right (21)
         G, Fd = Hh[b, :, hand], Ff[b, :, hand]
         hb = []
-        if use_hits and os.environ.get("RK_HITS"):
+        if use_hits:
             for h, slot, Cp in decoded_hits(uid):
                 f0 = int(np.floor(h)); a = h - f0
                 if slot == s and f0 in pos and f0 + 1 in pos:
                     hb.append((pos[f0], pos[f0 + 1], a, Cp if Cp is not None else Pat(h)))
-        elif use_hits:
-            for h in hits:
-                f0 = int(np.floor(h)); a = h - f0
-                if f0 not in pos or f0 + 1 not in pos:
-                    continue
-                P = Pat(h)
-                # the hitter: the player whose racket hand is nearest the shuttle (within reach)
-                d = [np.linalg.norm((1 - a) * Hh[c, pos[f0], hd] + a * Hh[c, pos[f0 + 1], hd] - P)
-                     if np.isfinite(Hh[c, [pos[f0], pos[f0 + 1]]]).all() else 9 for c in range(len(names)) for hd in (0, 1)]
-                if int(np.argmin(d)) // 2 == b and min(d) < 1.6:
-                    hb.append((pos[f0], pos[f0 + 1], a, P))
         G, U = fit_racket(G, Fd, [o[1:7] for o in ob], sig, hb)
         res[s + "_hits"] = np.array([vfr[h[0]] + h[2] for h in hb], float)  # TV times where this player hits
         res[s + "_grip"] = G.astype(np.float32); res[s + "_u"] = U.astype(np.float32); res[s + "_hand"] = 20 + hand

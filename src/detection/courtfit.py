@@ -1,6 +1,6 @@
 """View-agnostic court calibration: back, front, side or high views, no keypoint detector.
 
-BirdsCourt's keypoint model (and the older line search in src/detection/fb_calibrate.py) only knows the broadcast
+BirdsCourt's keypoint model (and an older broadcast line search) only knows the broadcast
 view from behind a baseline; side views (camera beyond the end of the net) fail. Here:
 
   1. white-line mask (local top-hat, low saturation) on the court surface
@@ -23,7 +23,7 @@ import numpy as np
 
 from scipy.optimize import least_squares
 
-from court import COURT_SEGMENTS, L, NET_Y, POST_H, W, Camera, court_line_points
+from court import COURT_SEGMENTS, L, NET_Y, W, Camera, court_line_points
 
 XS = [0.0, 0.46, W / 2, W - 0.46, W]  # along-court (constant x) lines; W/2 = centre line (service courts only)
 YS = [0.0, 0.76, L / 2 - 1.98, L / 2 + 1.98, L - 0.76, L]  # across-court (constant y) lines
@@ -341,18 +341,18 @@ def canonical(cam):
     return Camera(cam.f, cv2.Rodrigues(R @ A)[0].ravel(), R @ b + cam.tvec, cam.size, cam.dist)
 
 
-def calibrate(img, do_refine=True):
+def calibrate(img):
     """img (BGR) -> (Camera or None, stats). Works at any resolution (internally ~1280 wide). Retries with the
     wide line mask when the ordinary one finds no camera."""
-    cam, stats = _calibrate(img, do_refine, wide=False)
+    cam, stats = _calibrate(img, wide=False)
     if cam is None:
-        cam2, stats2 = _calibrate(img, do_refine, wide=True)
+        cam2, stats2 = _calibrate(img, wide=True)
         if cam2 is not None:
             return cam2, {**stats2, "mask": "wide"}
     return cam, stats
 
 
-def _calibrate(img, do_refine, wide):
+def _calibrate(img, wide):
     h0, w0 = img.shape[:2]
     s = 1280.0 / w0
     im = cv2.resize(img, (1280, int(round(h0 * s)))) if abs(s - 1) > 1e-3 else img
@@ -397,10 +397,9 @@ def _calibrate(img, do_refine, wide):
     dt = cv2.distanceTransform(255 - mask, cv2.DIST_L2, 5).astype(np.float32)
     best, bs = None, -1
     for fsc, cam in picked:
-        if do_refine:
-            cam = refine(cam, dt)
-            if not camera_ok(cam):
-                continue
+        cam = refine(cam, dt)
+        if not camera_ok(cam):
+            continue
         prec, rec = two_way(cam, mask, dt, mpts)
         f2 = 2 * prec * rec / max(prec + rec, 1e-9)
         if f2 > bs:

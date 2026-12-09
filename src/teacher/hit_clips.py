@@ -20,7 +20,6 @@ PCAM_SYNC = {"p1": -7.5, "p2": -6.9}
 EXCLUDE = os.environ.get("HC_EXCLUDE", "")
 LEAD = int(os.environ.get("HC_LEAD", "0"))   # extra frames before the clip start for side/player cams (the sync shift
                                              # leaves their first frames empty otherwise), cut from the session stream
-ONLY = os.environ.get("HC_ONLY", "")         # optional json list of uids to build
 
 
 def frames(d, uid):
@@ -89,8 +88,6 @@ def main():
     ex = set(json.load(open(EXCLUDE))) if EXCLUDE else set()
     uids = sorted(os.path.basename(p)[:-5] for p in glob.glob(os.path.join(TEACH, "*.json")))
     uids = [u for u in uids if u not in ex]
-    if ONLY:
-        keep = set(json.load(open(ONLY))); uids = [u for u in uids if u in keep]
     lab = {}
     with Pool(int(sys.argv[1]) if len(sys.argv) > 1 else 8) as pool:
         for i, (u, d) in enumerate(pool.imap_unordered(one, uids)):

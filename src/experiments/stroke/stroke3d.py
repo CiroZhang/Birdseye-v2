@@ -1,24 +1,23 @@
-"""Hit-centred stroke classifier over 3D features, on the eval of src/experiments/stroke/bfmd_stroke.py (PROTOCOL=clean): same KEEP
-rallies, v1 rally filter, test / selection / training matches, per-frame features (v1's make_features of the chosen
-representation, with FEAT points appended exactly as bfmd_stroke.py does) and metrics at the labelled hit frames.
+"""Hit-centred stroke classifier over 3D features, on Birdseye v1's BFMD layout: KEEP rallies, v1 rally filter, v1's test
+matches, selection / training matches split from the rest by v1's rule (bfmd_stroke.split_matches), per-frame features
+(v1's make_features of the chosen representation, with the FEAT points of bfmd_stroke.py appended) and metrics at the
+labelled hit frames.
 
 Unlike v1's model (whole rally, hit + stroke heads, stroke label on the hit frame only) this classifies one window of
 2W+1 frames centred on each labelled hit, stroke only, with the recipe of the RGB baseline (src/experiments/stroke/bfmd_rgb_stroke.py):
 +-2 frame centre jitter, left-right mirroring, label smoothing 0.1, AdamW + warmup/cosine. Model: frame tokens
 (linear + LayerNorm) + learned positions + a CLS token -> pre-norm transformer encoder -> CLS and centre token -> class.
 
-  SWEEP=1  train every config in CONFIGS on the training matches, report its best selection macro-F1 (no test)
-  else     train CFG (json, or the name of a config) for SEEDS, epoch picked on selection macro-F1, test scored once;
-           REFIT=1 then retrains on training + selection matches for the picked number of epochs
+Trains CFG (json, or the name of a config in CONFIGS) for SEEDS, epoch picked on selection macro-F1, test scored once;
+REFIT=1 then retrains on training + selection matches for the picked number of epochs.
 
-INPUT=rgb: the same model and recipe on video instead: each frame (src/experiments/stroke/bfmd_frames.py, SIZE x SIZE) becomes a token
+INPUT=rgb: the same model and recipe on video instead: each frame (src/experiments/stroke/bfmd_frames.py, 128 x 128; FRAMES_DIR) becomes a token
 through a small CNN trained from scratch (no pretraining), plus a learned hitter (top/bottom) embedding on the CLS token;
 mirroring = horizontal flip. INPUT=3d (default) is unchanged.
 
 env as bfmd_stroke.py for the data (BFMD_DATA_ROOT, FEAT, SD, KEEP); out outputs/bfmd/stroke3d/<TAG>.json"""
-import copy, json, os, sys, time
+import copy, json, os, time
 
-os.environ.setdefault("PROTOCOL", "clean")
 import numpy as np
 import torch
 import torch.nn as nn
@@ -31,16 +30,11 @@ import bfmd_stroke as BS  # noqa: E402  (sets up train_final as BS.tf and the fe
 tf = BS.tf
 OUT = os.path.join(ROOT, "outputs", "bfmd", "stroke3d")
 CONFIGS = {
-    "w16_d128_l2": dict(W=16, d=128, L=2, drop=0.1),
-    "w16_d192_l4": dict(W=16, d=192, L=4, drop=0.1),
     "w24_d192_l4": dict(W=24, d=192, L=4, drop=0.1),
-    "w24_d192_l4_dr3": dict(W=24, d=192, L=4, drop=0.3),
     "w32_d192_l4": dict(W=32, d=192, L=4, drop=0.1),
-    "w32_d256_l6_dr3": dict(W=32, d=256, L=6, drop=0.3),
-    "w48_d192_l4_dr3": dict(W=48, d=192, L=4, drop=0.3),
 }
 INPUT = os.environ.get("INPUT", "3d")
-FRAMES = os.environ.get("FRAMES_DIR") or os.path.join(ROOT, "data", "bfmd", "frames" + os.environ.get("SIZE", "128"))
+FRAMES = os.environ.get("FRAMES_DIR") or os.path.join(ROOT, "data", "bfmd", "frames128")
 DEFAULT = dict(epochs=60, bs=64, lr=5e-4, wd=0.05, ls=0.1, jitter=2, heads=4)
 
 
@@ -54,8 +48,6 @@ def load():
         BS.set_pelvis(dataset)
     keep = set(open(BS.KEEP).read().split())
     dataset["rallies"] = {t: r for t, r in dataset["rallies"].items() if t in keep}
-    if BS.PAIR:
-        BS.add_pair(dataset)
     if "shuttle" in BS.FEATS:
         BS.add_shuttle(dataset)
     if "shuttle2d" in BS.FEATS:
@@ -316,8 +308,6 @@ def train_rgb(cfg, train_items, n_cls, seed, dev, mm, sel=None, epochs=None):
 
 def main_rgb(dev):
     sets, n_cls, mm = load_rgb()
-    if os.environ.get("LIMIT"):  # smoke tests only
-        sets = {k: v[:int(os.environ["LIMIT"])] for k, v in sets.items()}
     hits = lambda it: sum(int((s[:n] >= 0).sum()) for _, n, s, _ in it)
     print(f"rgb: hits train {hits(sets['train'])} sel {hits(sets['sel'])} test {hits(sets['test'])}", flush=True)
     tag = os.environ.get("TAG", "stroke_rgbscratch")
@@ -356,16 +346,6 @@ def main():
           f"sel {sum((s >= 0).sum() for *_, s in sets['sel'])} test {sum((s >= 0).sum() for *_, s in sets['test'])}", flush=True)
     os.makedirs(OUT, exist_ok=True)
     tag = os.environ.get("TAG", "stroke3d")
-    if os.environ.get("SWEEP") == "1":
-        res = {}
-        for name, c in CONFIGS.items():
-            cfg = {**DEFAULT, **c}
-            _, ep, log = train(cfg, sets["train"], n_cls, 0, dev, sets["sel"])
-            b = log[ep]
-            res[name] = {"cfg": cfg, "epoch": ep, "sel_acc": b["sel_acc"], "sel_f1": b["sel_f1"], "log": log}
-            print(f"SWEEP {name}: best sel macroF1={b['sel_f1']:.3f} acc={b['sel_acc']:.3f} at epoch {ep}", flush=True)
-        json.dump(res, open(os.path.join(OUT, tag + "_sweep.json"), "w"), indent=1)
-        return
     c = os.environ.get("CFG", "w24_d192_l4")
     cfg = {**DEFAULT, **(CONFIGS[c] if c in CONFIGS else json.loads(c))}
     refit = os.environ.get("REFIT") == "1"

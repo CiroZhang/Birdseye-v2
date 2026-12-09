@@ -1,7 +1,7 @@
 """Physics teaches the ears: a racket-hit detector on the broadcast audio, trained only on the teacher's verified hits.
 
 The arena sound has a sharp pop at every racket hit, but also shoe squeaks, shouts, the umpire and the crowd.
-Labels come from the 3D teacher (outputs/cctv/<AH_TEACH or teach>): a hit is *verified* when the confident flight
+Labels come from the 3D teacher (outputs/cctv/teach, the base teacher of src/detection/cctv_ingest.sh): a hit is *verified* when the confident flight
 before it and the confident flight after it meet there (teacher sd < SD on >= FRAC of frames 2-8 before and 2-8
 after); its time is where the two fitted flights meet (sub-frame). Negatives are times inside confident flight,
 farther than NEG_GAP from any teacher hit. No human labels.
@@ -10,7 +10,8 @@ Model: log-mel spectrogram (64 bands, 5 ms hop) -> small 1-D conv net -> hit log
 window of +-POS_W around the teacher's hit time (multiple-instance: its best frame should fire); negatives are
 every frame of the negative stretches. Train on the split's train matches, test on its test matches.
 
-Outputs outputs/cctv/audio_hits/{model.pt, report.json, probs/<uid>.npy (200 Hz hit probability)}.
+Env AH_MODE: audio | vision | av (audio-visual, default) inputs.
+Outputs outputs/cctv/audio_hits/<AH_MODE>/{model.pt, report.json, probs/<uid>.npy (200 Hz hit probability)}.
 usage: python src/teacher/audio_hits.py train | eval | probs"""
 import glob, json, os, sys, time
 
@@ -22,8 +23,7 @@ import torchaudio
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
 __import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
 AUD = os.path.join(ROOT, "outputs", "cctv", "audio")
-TEACH = os.path.join(ROOT, "outputs", "cctv", os.environ.get("AH_TEACH", "teach"))
-OUT = os.path.join(ROOT, "outputs", "cctv", "audio_hits", os.environ.get("AH_MODE", "av") + ("_perc" if os.environ.get("AH_PERC") == "1" else ""))
+TEACH = os.path.join(ROOT, "outputs", "cctv", "teach")
 SR, HOP, FPS = 16000, 80, 25.0          # 5 ms frames (200 Hz)
 AF = SR // HOP                          # audio frames per second
 SD, FRAC = 0.06, 0.6
@@ -31,24 +31,16 @@ POS_W, NEG_GAP = 0.03, 0.15             # s
 CTX = 64                                # audio frames each side fed to the net (0.32 s)
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 MODE = os.environ.get("AH_MODE", "av")    # audio | vision | av (audio-visual)
+OUT = os.path.join(ROOT, "outputs", "cctv", "audio_hits", MODE)
 NV = 12                                   # visual features per frame
 torch.backends.cudnn.allow_tf32 = False
 
 mel = torchaudio.transforms.MelSpectrogram(SR, n_fft=512, win_length=400, hop_length=HOP, n_mels=64, f_min=60, f_max=7800)
 
 
-PERC = os.environ.get("AH_PERC") == "1"   # percussive part only (harmonic-percussive separation drops squeaks, shouts, hum)
-
-
 def feats(uid):
     a = torch.from_numpy(np.load(os.path.join(AUD, uid + ".npy")).astype(np.float32) / 32768.0)
-    if PERC:
-        import librosa
-        S = librosa.stft(a.numpy(), n_fft=512, hop_length=HOP, win_length=400)
-        _, P = librosa.decompose.hpss(S, kernel_size=(31, 31), margin=2.0)
-        m = torch.log(torch.from_numpy((mel.mel_scale.fb.T.numpy() @ (np.abs(P) ** 2)).astype(np.float32)) + 1e-6)
-    else:
-        m = torch.log(mel(a) + 1e-6)                 # (64, T)
+    m = torch.log(mel(a) + 1e-6)                     # (64, T)
     m = ((m - m.mean(1, keepdim=True)) / (m.std(1, keepdim=True) + 1e-4)).numpy().astype(np.float32)
     if MODE == "audio":
         return m

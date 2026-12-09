@@ -1,5 +1,5 @@
-"""FineBadminton-20K stroke classification in Birdseye v1's layout, so src/experiments/stroke/bfmd_stroke.py (v1's classifier, clean
-protocol, match-level split) runs on it exactly as on BFMD.
+"""FineBadminton-20K stroke classification in Birdseye v1's layout, so the stroke classifier (src/experiments/stroke/stroke3d.py,
+v1's match-level split) runs on it exactly as on BFMD.
 
 One "match" = one FineBadminton source match (48); rally k -> tag g1_r<k>. Hits come from the FineBadminton-20K
 annotations (data/fb20k/clips/<match>_<k>.json: frame, hitter top/bottom, stroke type), clip-local source frames.

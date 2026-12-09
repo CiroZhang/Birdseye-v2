@@ -5,11 +5,13 @@ median, 1.3 m p90 off what the player cameras see). Here the pose (24 SMPL joint
 the pelvis track r_k of each player is fitted to the 2D keypoints (YOLOv8x-pose) of the TV, side and both player
 cameras: robust reprojection residuals of 12 body joints, a weak prior to VIMO's own placement and a smooth-motion
 term (pelvis acceleration). Detections are matched to bodies per camera frame (Hungarian on projected distance),
-twice: with VIMO's placement, then with the fit. Player-camera frames are on their fractional TV time.
+twice: with the start placement, then with the fit. Player-camera frames are on their fractional TV time.
 
-Output outputs/cctv/<BMV_DIR or body_mv>/<uid>.npz, same keys as vimo4 (frames, bottom0..top1 (T,24,3)) plus
+Start: each pelvis moved onto the nearest broadcast+side triangulated player (simple_teacher); pose articulation from
+the close-up VIMO where a close-up camera sees the player (close_pose).
+Output outputs/cctv/<BMV_DIR or body_mv>/<uid>.npz, same keys as the VIMO input (frames, bottom0..top1 (T,24,3)) plus
 <slot>_nobs (T,4) matched detections per camera (tv, side, p1, p2).
-Env: BMV_DROP=p2 (comma list) leaves cameras out (held-out check: python src/teacher/body_mv.py --eval uid ...).
+Env: BMV_PCAM close-up calibration (chain | selfcal), BMV_DIR output dir. --eval: held-out check, one camera left out.
 usage: python src/teacher/body_mv.py uid ...   |   python src/teacher/body_mv.py --eval uid ..."""
 import json, os, sys
 
@@ -29,18 +31,16 @@ VIEWS = ("tv", "side", "p1", "p2")
 SIG_PX = {"tv": 4.0, "side": 4.0, "p1": 12.0, "p2": 12.0}  # keypoint noise + calibration error per camera
 KP_CONF = 0.5
 SIG_PRIOR = np.array([1.0, 1.0, 2.0])  # m: VIMO's placement as a weak prior (x, y; its height is not trusted)
-SIG_GROUND = float(os.environ.get("BMV_SIG_GROUND", "0.15"))  # m: lower foot above the floor (jumps stay possible where the cameras say so)
+SIG_GROUND = 0.03                       # m: lower foot above the floor (jumps stay possible where the cameras say so)
 SIG_BELOW = 0.01                        # m: a foot below the floor
 FOOT_Z = 0.04                           # m: SMPL foot joint height of a foot on the floor
 MAX_FILL = 50                           # frames: gaps in VIMO's track bridged (pose interpolated, placed by the cameras)
 SIG_ACC = 0.05                          # m/frame^2: pelvis acceleration (~30 m/s^2 at 25 fps)
 OUT = os.path.join(ROOT, "outputs", "cctv", os.environ.get("BMV_DIR", "body_mv"))
-DROP = set(filter(None, os.environ.get("BMV_DROP", "").split(",")))
+DROP = set()  # cameras left out (heldout)
 PCAM = os.environ.get("BMV_PCAM", "chain")  # close-up calibration: chain (src/detection/pcam_calib.py) | selfcal (src/teacher/pcam_selfcal.py)
-TRI_START = os.environ.get("BMV_TRI", "0") == "1"
-CLOSE = os.environ.get("BMV_CLOSE", "0") == "1"
-ROBUST_REPROJ_ONLY = os.environ.get("BMV_ROBUST", "all") == "reproj"  # robust loss on keypoints only (Eq. 2)
-F_SCALE = 2.0  # pose (pelvis-relative joints) from the close-up VIMO where it exists  # start from the broadcast+side triangulated players (simple_teacher tri)
+VIMO = "vimo_mv"                        # broadcast VIMO bodies (src/detection/fb_vimo.py, VIMO_DIR)
+F_SCALE = 2.0                           # soft-L1 scale of the keypoint residuals (robust on the keypoints only, Eq. 2)
 
 
 def load_kp(p):
@@ -222,17 +222,17 @@ def fit_body(L, raw_root, obs_b, sig, filled=None, start=None):
             e[qs] = (u - uv) / s[:, None]
         h = r[:, 2] + foot - FOOT_Z
         ev = e.ravel()
-        if ROBUST_REPROJ_ONLY:  # soft-L1 on the keypoints only (as Eq. 2); prior, floor and motion stay squared
-            ev = np.sign(ev) * F_SCALE * np.sqrt(2.0 * (np.sqrt(1.0 + (ev / F_SCALE) ** 2) - 1.0))
+        # soft-L1 on the keypoints only (as Eq. 2); prior, floor and motion stay squared
+        ev = np.sign(ev) * F_SCALE * np.sqrt(2.0 * (np.sqrt(1.0 + (ev / F_SCALE) ** 2) - 1.0))
         out = [ev, ((r - r0) / sp).ravel(), np.where(h < 0, h / SIG_BELOW, h / SIG_GROUND)]
         if len(acc):
             out.append(((r[acc[:, 0]] - 2 * r[acc[:, 1]] + r[acc[:, 2]]) / SIG_ACC).ravel())
         return np.concatenate(out)
 
-    # smoothed VIMO track as the start
+    # start: the triangulated placement where there is one, else VIMO's track
     x0 = r0 if start is None else np.where(np.isfinite(start[idx]), start[idx], r0)
-    sol = least_squares(res, x0.ravel(), jac_sparsity=J, loss="linear" if ROBUST_REPROJ_ONLY else "soft_l1",
-                        f_scale=F_SCALE, x_scale=0.1, max_nfev=60)
+    sol = least_squares(res, x0.ravel(), jac_sparsity=J, loss="linear", f_scale=F_SCALE, x_scale=0.1,
+                        max_nfev=60)
     out = np.full((T, 3), np.nan)
     out[idx] = sol.x.reshape(n, 3)
     return out
@@ -306,7 +306,7 @@ def close_pose(uid, s, vfr, Jw, root):
 
 
 def run(uid):
-    vb = np.load(os.path.join(ROOT, "outputs", "cctv", os.environ.get("BMV_VIMO", "vimo4"), uid + ".npz"))
+    vb = np.load(os.path.join(ROOT, "outputs", "cctv", VIMO, uid + ".npz"))
     vfr = vb["frames"].astype(int)
     cams = cameras(uid)
     sig = [SIG_PX[c[0]] for c in cams]
@@ -317,35 +317,31 @@ def run(uid):
             continue
         Jw, fill = bridge(Jw)
         root = Jw[:, 0].copy()
-        if CLOSE:
-            Jw = close_pose(uid, s, vfr, Jw, root)
+        Jw = close_pose(uid, s, vfr, Jw, root)
         bodies.append([Jw - root[:, None], root]); names.append(s); fills.append(fill)
-    # first the TV view alone with the feet on the floor (VIMO's own depth can put a far player in the air near the
-    # net, where the side and player cameras would then find the umpire); then every camera, matched to that, twice
-    if TRI_START:  # the start: each body's pelvis moved onto the nearest broadcast+side triangulated player
-        st = np.load(os.path.join(ROOT, "outputs", "cctv", "simple_teacher", uid + ".npz"))
-        J, mode = st["J24"], st["mode"]
-        for b in range(len(bodies)):
-            L, r = bodies[b]
-            r = r.copy()
-            for i, f in enumerate(vfr):
-                if not (0 <= f < len(J)) or not np.isfinite(r[i]).all():
-                    continue
-                cand = [J[f, q, 0] for q in range(J.shape[1]) if mode[f, q] == 2 and np.isfinite(J[f, q, 0]).all()]
-                if cand:
-                    d = [np.linalg.norm(c[:2] - r[i, :2]) for c in cand]
-                    if min(d) < 1.0:
-                        r[i] = cand[int(np.argmin(d))]
-            bodies[b][1] = r
-    for it in range(1 if TRI_START else 0, 3):
+    # the start: each body's pelvis moved onto the nearest broadcast+side triangulated player; then every camera,
+    # matched to that, twice
+    st = np.load(os.path.join(ROOT, "outputs", "cctv", "simple_teacher", uid + ".npz"))
+    J, mode = st["J24"], st["mode"]
+    for b in range(len(bodies)):
+        L, r = bodies[b]
+        r = r.copy()
+        for i, f in enumerate(vfr):
+            if not (0 <= f < len(J)) or not np.isfinite(r[i]).all():
+                continue
+            cand = [J[f, q, 0] for q in range(J.shape[1]) if mode[f, q] == 2 and np.isfinite(J[f, q, 0]).all()]
+            if cand:
+                d = [np.linalg.norm(c[:2] - r[i, :2]) for c in cand]
+                if min(d) < 1.0:
+                    r[i] = cand[int(np.argmin(d))]
+        bodies[b][1] = r
+    for it in range(2):
         obs = gather(cams, bodies, vfr)
-        if it == 0:
-            obs = [o for o in obs if cams[o[1]][0] == "tv"]
         for b in range(len(bodies)):
             ob = [o[1:] for o in obs if o[0] == b]
             L, _ = bodies[b]
             raw = bridge(vb[names[b]].astype(float))[0][:, 0]
-            start = bodies[b][1] if TRI_START else None
+            start = bodies[b][1]
             bodies[b][1] = fit_body(L, raw, ob, sig, fills[b], start) if ob else raw
     res = {"frames": vb["frames"]}
     for s in SLOTS:
@@ -368,7 +364,7 @@ def heldout(uid, view):
     DROP = {view}
     fit, _ = run(uid)
     DROP = set()
-    vb = np.load(os.path.join(ROOT, "outputs", "cctv", os.environ.get("BMV_VIMO", "vimo4"), uid + ".npz"))
+    vb = np.load(os.path.join(ROOT, "outputs", "cctv", VIMO, uid + ".npz"))
     cams = [c for c in cameras(uid) if c[0] == view]
     vfr = vb["frames"].astype(int)
     out = {}

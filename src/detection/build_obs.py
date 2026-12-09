@@ -2,12 +2,13 @@
 
   drone  DroneData back view (BirdsCourt back camera, outputs/pose, the GT file's back-view TrackNet track,
          outputs/racket) + the evaluation targets: two-view shuttle GT, top-view player positions, labelled hits
+  cctv   CCTV training rallies, TV view (calib_bc, pose1280, refined, racket)
   bfmd   BFMD broadcast rallies (calib_bc, pose1280, refined, racket)
   fb     FBBench clips (per-frame camtrack cameras, pose1280, refined, racket)
   fb20k  FineBadminton-20K training rallies (calib_bc, pose1280, refined when present)
 
 Output: outputs/rally_obs/<set>/<uid>.npz (+ drone: <uid>_gt.json)
-usage: python src/detection/build_obs.py drone|bfmd|fb|fb20k [uid ...]   (env WORKERS=8)"""
+usage: python src/detection/build_obs.py drone|cctv|bfmd|fb|fb20k [uid ...]   (env WORKERS=8)"""
 import csv, glob, json, os, sys
 from multiprocessing import Pool
 

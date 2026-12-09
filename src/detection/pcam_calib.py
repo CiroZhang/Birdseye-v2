@@ -8,10 +8,11 @@ the session's C and the frame shift to the TV clock. Those are pinned by:
   - the players: the TV view puts their feet on the court (rally_obs foot); the player camera sees their ankles;
   - the court lines: two-way chamfer (precision + recall) on frames that show the floor.
 
-Stages (python src/detection/pcam_calib.py <stage> <view p1|p2> [uid ...]):
-  match   SIFT chain matches per rally -> outputs/cctv_<view>/pcam/match/<uid>.npz
-  centre  grid search of C on dev rallies (players + lines) -> outputs/cctv/pcam_<view>_<session>.json
-  rally   per rally R0, f0, shift with C fixed, then per-frame line refinement -> outputs/cctv_<view>/pcam/calib/<uid>.npz"""
+The session's C and k1 come from the hand-clicked frames (src/detection/pcam_from_clicks.py ->
+outputs/cctv/pcam_<view>_<session>.json).
+usage: python src/detection/pcam_calib.py rally <view p1|p2> [uid ...]   (env NPROC)
+  per rally: SIFT chain matches -> outputs/cctv_<view>/pcam/match/<uid>.npz, then R0, f0 with C fixed and per-frame
+  line refinement -> outputs/cctv_<view>/pcam/calib/<uid>.npz"""
 import json, os, sys
 from multiprocessing import Pool
 
@@ -170,27 +171,6 @@ def player_obs(view, uid, shift, every=2):
     return out
 
 
-def line_frames(view, uid, n_max=14):
-    """Frames that show floor lines: [(k, dt, mask pts)]."""
-    cap = cv2.VideoCapture(clip(view, uid))
-    N = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    out = []
-    for k in np.linspace(0, N - 1, 3 * n_max).astype(int):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(k))
-        ok, im = cap.read()
-        if not ok:
-            continue
-        m = line_mask(im, wide=True)
-        if (m > 0).sum() < 1500:
-            continue
-        dt = cv2.distanceTransform((m == 0).astype(np.uint8), cv2.DIST_L2, 3)
-        pts = np.stack(np.nonzero(m)[::-1], 1)
-        pts = pts[np.random.default_rng(int(k)).choice(len(pts), min(1500, len(pts)), replace=False)]
-        out.append((int(k), dt, pts, int((m > 0).sum())))
-    out.sort(key=lambda o: -o[3])
-    return out[:n_max]
-
-
 MP = model_points(0.1)
 
 
@@ -294,24 +274,6 @@ def line_res(R, f, C, dt, tr=12.0):
         m = cv2.remap(dt, uv[vis, 0].astype(np.float32).reshape(-1, 1), uv[vis, 1].astype(np.float32).reshape(-1, 1), cv2.INTER_LINEAR)
         r[vis] = np.minimum(m.ravel(), tr)
     return r
-
-
-def refine_joint(C, x, Rrel, f, ob, LF, fix_c=False, w_line=0.5, truncs=(40.0, 20.0, 8.0), verbose=False):
-    """C (unless fixed), first-frame rotation and f scale on players + court lines together, coarse to fine."""
-    def res(p, tr):
-        Cc = C if fix_c else p[4:7]
-        out = [gauge_res(p[:4], Cc, Rrel, f, ob)]
-        for k, dt, pts, _ in LF:
-            R, fk = cam_at(p[:4], Cc, Rrel, f, k)
-            out.append(w_line * line_res(R, fk, Cc, dt, tr) / 4.0)
-        return np.concatenate(out)
-    p = np.r_[x, C] if not fix_c else np.asarray(x, float)
-    for tr in truncs:
-        r = least_squares(res, p, args=(tr,), loss="cauchy", f_scale=1.0, max_nfev=200, diff_step=1e-3)
-        if verbose:
-            print("  trunc", tr, "cost %.1f -> %.1f" % (0.5 * np.sum(np.log1p(res(p, tr) ** 2)), r.cost), "nfev", r.nfev, "C", np.round(r.x[4:7], 2), flush=True)
-        p = r.x
-    return (p[4:7] if not fix_c else C), p[:4]
 
 
 def fit_frame_lines(R, f, C, dt, truncs=(30.0, 15.0, 6.0)):
@@ -510,11 +472,7 @@ def rally(args):
 def main():
     stage, view = sys.argv[1], sys.argv[2]
     uids = sys.argv[3:] or open(os.path.join(ROOT, "outputs", "cctv_pcam_dev_uids.txt")).read().split()
-    if stage == "match":
-        with Pool(int(os.environ.get("NPROC", "16"))) as pool:
-            for u, msg in pool.imap_unordered(match, [(view, u) for u in uids]):
-                print(u, msg, flush=True)
-    elif stage == "rally":
+    if stage == "rally":
         with Pool(int(os.environ.get("NPROC", "16"))) as pool:
             for u, msg in pool.imap_unordered(rally, [(view, u) for u in uids]):
                 print(u, msg, flush=True)

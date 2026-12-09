@@ -4,9 +4,9 @@ In the player cameras' close-ups the shuttle is a large, bright, motion-blurred 
 was trained on, so TrackNet misses most of them (measured: ~15% found where the shuttle is in view). Here the camera
 pan is cancelled with the calibrated rotation + zoom homographies (pcam/calib), and a pixel is a candidate where frame
 k is brighter than BOTH neighbours k-GAP and k+GAP warped into its view (double difference: present only now -- a fast
-object, not the moving camera or a slow player). Blobs are ranked by contrast x sqrt(area); up to MAXK per frame.
+object, not the moving camera or a slow player); blobs on the players' bodies are dropped. Blobs are ranked by contrast x sqrt(area); up to MAXK per frame.
 The teacher associates them with the TV ray itself (cctv_teach.guided_pass), so clutter here is cheap.
-Output outputs/cctv_<view>/shuttle_streak/<uid>.json {frames, peaks [[x, y, score], ...]} (full-res px), as
+Output outputs/cctv_<view>/shuttle_streak_m/<uid>.json {frames, peaks [[x, y, score], ...]} (full-res px), as
 pcam_shuttle.py.
 usage: python src/detection/pcam_streak.py <view> [uid ...]   (env NPROC)"""
 import json, os, sys
@@ -23,7 +23,6 @@ GAP = 2           # frames to each neighbour
 THR = 22          # grey levels brighter than both neighbours
 MAXK = 6
 AREA = (6, 1500)  # px
-MASK = os.environ.get("MASK", "1") == "1"  # drop blobs on the players' bodies (player-camera pose); the racket stays open
 LIMBS = [(5, 7), (7, 9), (6, 8), (8, 10), (5, 6), (11, 12), (5, 11), (6, 12), (11, 13), (13, 15), (12, 14), (14, 16), (0, 5), (0, 6)]
 
 
@@ -67,7 +66,7 @@ def run(view, uid):
     n = min(len(G), len(z["f"]))
     pose = None
     pp = os.path.join(ROOT, "outputs", "cctv_" + view, "pose", uid + ".npz")
-    if MASK and os.path.exists(pp):
+    if os.path.exists(pp):  # drop blobs on the players' bodies (player-camera pose); the racket stays open
         pz = np.load(pp); ci = np.r_[0, np.cumsum(pz["counts"])]
         pose = [pz["kp"][ci[i]:ci[i + 1]] for i in range(len(pz["counts"]))]
     KR = homographies(z); inv = np.linalg.inv(KR)
@@ -100,7 +99,7 @@ def run(view, uid):
 
 def one(args):
     view, uid = args
-    od = os.path.join(ROOT, "outputs", "cctv_" + view, "shuttle_streak" + ("_m" if MASK else ""))
+    od = os.path.join(ROOT, "outputs", "cctv_" + view, "shuttle_streak_m")
     dst = os.path.join(od, uid + ".json")
     if os.path.exists(dst) or not os.path.exists(os.path.join(ROOT, "outputs", "cctv_" + view, "pcam", "calib", uid + ".npz")):
         return uid, "skip"

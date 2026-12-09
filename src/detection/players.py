@@ -1,6 +1,6 @@
 """Back-view player detection (YOLOv8x-pose) and monocular 3D lifting of feet / wrists.
 
-Feet: mid-ankle pixel ray-cast to the floor (z=0). Wrists: the wrist ray intersected with the
+Feet: mid-ankle pixel ray-cast to ankle height (ANKLE_H). Wrists: the wrist ray intersected with the
 vertical plane through the player's foot point that faces the camera -- i.e. we assume the hand
 is at the same depth as the feet, which is within ~0.5 m for a badminton swing."""
 import os
@@ -38,7 +38,7 @@ def load_pose(path):
     return [d["kp"][idx[i]:idx[i + 1]] for i in range(len(d["counts"]))]
 
 
-ANKLE_H = float(os.environ.get("ANKLE_H", "0.12"))  # m; chosen on dev BD12-14 (player error vs top view)
+ANKLE_H = 0.12  # m; chosen on dev BD12-14 (player error vs top view)
 
 
 def foot_point(cam, kp, min_score=0.3):

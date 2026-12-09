@@ -1,16 +1,19 @@
-"""Hit picking against the hand answer key: candidates from every cue -> learned hit / not-hit and who-hit scores ->
-timing snap -> evaluation (leave-one-rally-out, so every score is on a rally the models never saw).
+"""Hit picking against the hand answer key: every frame scored by a learned hit / not-hit model (leave-one-rally-out,
+so every score is on a rally the model never saw); hits = peaks of the per-frame probability. Rally (the per-rally
+features) and player_feats (the hitter features) are also used by src/teacher/hit_decode.py.
 
-Candidates: outputs of the scratch candidate merger (sound, sound+vision, teacher hits, shuttle turns), ~99% recall.
-Per candidate (TV frame f) features:
+Candidates: outputs of the scratch candidate merger (sound, sound+vision, teacher hits, shuttle turns), ~99% recall;
+per frame, the distance to each cue's nearest candidate is a feature.
+Per frame f features:
   sound / sound+vision / vision-only hit probabilities (max over f+-2 frames), teacher hit within 3 frames, shuttle seen
-  and turning in TV and side, gaps to the neighbouring candidates, teacher shuttle height / distance to the net / to the
-  nearest player's feet, and per camera (TV, side, player cam 1, player cam 2) the strongest swing of any player:
-  wrist speed relative to body height and wrist raised above the shoulder, over f-3..f+1.
-Per (candidate, tracked player) features for the hitter: the same swing features for the person each camera shows at
+  and turning in TV and side, teacher shuttle height / distance to the net / to the nearest player's feet, and per
+  camera (TV, side, player cam 1, player cam 2) the strongest swing of any player: wrist speed relative to body height
+  and wrist raised above the shoulder, over f-3..f+1; the video hit model's probabilities (HV_DIR).
+Per (hit, tracked player) features for the hitter: the same swing features for the person each camera shows at
 that player's feet (feet projected into the camera), the player's distance to the teacher's shuttle, same side of the
-net as the shuttle, and that player's TV-ray wrist speed.
-usage: python src/teacher/hit_pick.py <answer key json> <candidates json>"""
+net as the shuttle, that player's TV-ray wrist speed and its 3D wrists' distance to the shuttle rays (mv_wrist).
+Players are the multi-camera tracks (src/detection/mv_track.py); the teacher's shuttle is HP_TEACH.
+usage: python src/teacher/hit_pick.py <answer key json> <candidates json>   -> outputs/cctv/<HP_EVAL>"""
 import json, os, sys
 
 import numpy as np
@@ -106,12 +109,10 @@ class Rally:
                   "p1": lambda t: int(round(t + PCAM_SYNC["p1"])), "p2": lambda t: int(round(t + PCAM_SYNC["p2"]))}
         s.K = {"tv": load_kp(f"{ROOT}/outputs/cctv/pose1280/{uid}.npz"), "side": load_kp(f"{ROOT}/outputs/cctv_side/pose1280/{uid}.npz"),
                "p1": load_kp(f"{ROOT}/outputs/cctv_p1/pose/{uid}.npz"), "p2": load_kp(f"{ROOT}/outputs/cctv_p2/pose/{uid}.npz")}
-        ob = np.load(f"{ROOT}/outputs/rally_obs/cctv/{uid}.npz"); s.foot = bridge_feet(ob["foot"]); s.kd = ob["kp_dir"]; s.kc = ob["kp_conf"]
-        s.wr = None
-        if os.environ.get("HP_TRACK") == "mv":            # multi-camera player tracks (src/detection/mv_track.py)
-            s.foot, s.kd, s.kc = mv_tracks(uid, s.kd.shape[0])
-            import mv_wrist
-            s.wr = mv_wrist.Wrists(uid); s.wr_cache = {}
+        ob = np.load(f"{ROOT}/outputs/rally_obs/cctv/{uid}.npz")  # its length; players: multi-camera tracks
+        s.foot, s.kd, s.kc = mv_tracks(uid, ob["kp_dir"].shape[0])
+        import mv_wrist
+        s.wr = mv_wrist.Wrists(uid); s.wr_cache = {}
         o = json.load(open(os.path.join(ROOT, "outputs", "cctv", os.environ.get("HP_TEACH", "teach"), uid + ".json")))
         s.tfr = np.array(o["frames"], float); s.tP = np.array(o["P"], float); s.thits = np.array(o["hits"], float)
         s.prob = {}
@@ -201,23 +202,15 @@ class Rally:
                 if s.kc[t, p, w] > 0.3 and s.kc[t - 1, p, w] > 0.3:
                     sp = max(sp, float(np.degrees(np.arccos(np.clip(s.kd[t, p, w] @ s.kd[t - 1, p, w], -1, 1)))))
         x += [sp, float(ok)]
-        if s.wr is not None:                               # 3D wrists vs the shuttle's camera rays (src/teacher/mv_wrist.py)
-            if f not in s.wr_cache:
-                s.wr_cache[f] = s.wr.reach_all(f)
-            r = s.wr_cache[f]
-            r = r[p] if p < len(r) else np.full(2, np.inf)
-            mn = s.wr_cache[f].min(0)
-            x += [min(r[0], 9.0), min(r[1], 9.0), min(r[0] - mn[0], 9.0) if np.isfinite(r[0]) else 9.0,
-                  min(r[1] - mn[1], 9.0) if np.isfinite(r[1]) else 9.0]
+        # 3D wrists vs the shuttle's camera rays (src/teacher/mv_wrist.py)
+        if f not in s.wr_cache:
+            s.wr_cache[f] = s.wr.reach_all(f)
+        r = s.wr_cache[f]
+        r = r[p] if p < len(r) else np.full(2, np.inf)
+        mn = s.wr_cache[f].min(0)
+        x += [min(r[0], 9.0), min(r[1], 9.0), min(r[0] - mn[0], 9.0) if np.isfinite(r[0]) else 9.0,
+              min(r[1] - mn[1], 9.0) if np.isfinite(r[1]) else 9.0]
         return x
-
-    def snap(s, f):
-        """refine a hit frame: the sound peak within +-2 frames if clear, else the fused peak"""
-        for mode, thr in (("audio", 0.5), ("av", 0.0)):
-            p = s.prob[mode]; a, b = max(0, (f - 2) * 8), min(len(p), (f + 3) * 8)
-            if b > a and p[a:b].max() > thr:
-                return int(round((a + int(np.argmax(p[a:b]))) / 8))
-        return f
 
 
 def frame_feats(r, f, peaks, n):
@@ -229,19 +222,19 @@ def frame_feats(r, f, peaks, n):
         base.append(min([abs(f - q) for q in pk] or [30]))
     t0, t1 = (r.tfr[0], r.tfr[-1]) if len(r.tfr) else (0, n)
     base += [f - t0, t1 - f, f / max(n, 1)]
-    if r.vid is not None and os.environ.get("HV_USE", "1") == "1":
+    if r.vid is not None:
         h = r.vid["hit"]; a, b = max(0, f - 1), min(len(h), f + 2)
         base += [float(h[f]) if f < len(h) else 0.0, float(h[a:b].max()) if b > a else 0.0,
                  float(r.vid["far"][min(f, len(h) - 1)])]
     return base
 
 
-def dense(key_path, cand_path, src_path=None):
+def dense(key_path, cand_path):
     """every frame scored (leave-one-rally-out), hits = peaks of the per-frame probability"""
     GT = json.load(open(key_path)); C = json.load(open(cand_path))
-    M = models(); R = {}; X, Y, G, F = [], [], [], []
+    M = models(); X, Y, G, F = [], [], [], []
     for gi, (uid, hits) in enumerate(GT.items()):
-        r = Rally(uid, M); R[uid] = r
+        r = Rally(uid, M)
         peaks = {}
         for c in C[uid]["cands"]:
             for s in c["src"]:
@@ -282,58 +275,5 @@ def match(pred, gt, tol=3):
     return out
 
 
-def main(key_path, cand_path):
-    GT = json.load(open(key_path)); C = json.load(open(cand_path))
-    M = models()
-    R, X, Y, G = {}, [], [], []
-    PX, PY, PG, PI = [], [], [], []
-    for gi, (uid, hits) in enumerate(GT.items()):
-        r = Rally(uid, M); R[uid] = r
-        cf = [c["f"] for c in C[uid]["cands"]]; gf = [h[0] for h in hits]
-        m = dict(match(cf, gf))
-        for i, c in enumerate(C[uid]["cands"]):
-            pg = cf[i] - cf[i - 1] if i else 99; ng = cf[i + 1] - cf[i] if i + 1 < len(cf) else 99
-            X.append(r.cand_feats(c["f"], pg, ng, "".join(s_[0].upper() for s_ in c["src"]))); Y.append(int(i in m)); G.append(gi)
-        for f, who in hits:
-            p_true = int(who.split()[-1]) - 1
-            for p in range(4):
-                if np.isfinite(r.foot[min(f, len(r.foot) - 1), p]).all():
-                    PX.append(r.player_feats(f, p)); PY.append(int(p == p_true)); PG.append(gi); PI.append((uid, f, p))
-        print(uid, len(cf), "candidates", len(gf), "hits", flush=True)
-    X, Y, G = np.array(X, float), np.array(Y), np.array(G)
-    PX, PY, PG = np.array(PX, float), np.array(PY), np.array(PG)
-    prob = np.zeros(len(Y)); pprob = np.zeros(len(PY))
-    for g in np.unique(G):
-        tr = G != g
-        clf = HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05, max_leaf_nodes=15, l2_regularization=1.0).fit(X[tr], Y[tr])
-        prob[G == g] = clf.predict_proba(X[G == g])[:, 1]
-        trp = PG != g
-        pc = HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05, max_leaf_nodes=15, l2_regularization=1.0).fit(PX[trp], PY[trp])
-        pprob[PG == g] = pc.predict_proba(PX[PG == g])[:, 1]
-    # evaluation per threshold: pick candidates above it, at least 5 frames apart (keep the surer), snap timing
-    uids = list(GT)
-    print("\nthreshold  found     extra  exact-frame  within-1  hitter(given true hit)")
-    for thr in (0.3, 0.4, 0.5, 0.6, 0.7):
-        tp = fp = fn = 0; ex = w1 = 0
-        k = 0
-        for gi, uid in enumerate(uids):
-            cands = C[uid]["cands"]; pr = prob[k:k + len(cands)]; k += len(cands)
-            order = np.argsort(-pr); keep = []
-            for i in order:
-                if pr[i] >= thr and all(abs(cands[i]["f"] - cands[j]["f"]) >= 5 for j in keep):
-                    keep.append(i)
-            pred = sorted(R[uid].snap(cands[i]["f"]) for i in keep); gf = [h[0] for h in GT[uid]]
-            mm = match(pred, gf); tp += len(mm); fp += len(pred) - len(mm); fn += len(gf) - len(mm)
-            ex += sum(pred[i] == gf[j] for i, j in mm); w1 += sum(abs(pred[i] - gf[j]) <= 1 for i, j in mm)
-        # hitter: among tracked players at each true hit, the highest score
-        ok = tot = 0
-        for key in {(u, f) for u, f, p in PI}:
-            idx = [i for i, t in enumerate(PI) if (t[0], t[1]) == key]
-            best = idx[int(np.argmax(pprob[idx]))]; tot += 1; ok += PY[best]
-        n = tp + fn
-        print(f"  {thr:.1f}     {tp}/{n} ({tp / n:.1%})  {fp:4d}   {ex / max(tp, 1):.0%}         {w1 / max(tp, 1):.0%}      {ok}/{tot} ({ok / tot:.0%})")
-    np.savez(os.path.join(ROOT, "outputs", "cctv", "hit_pick_eval.npz"), X=X, Y=Y, G=G, prob=prob, PX=PX, PY=PY, PG=PG, pprob=pprob)
-
-
 if __name__ == "__main__":
-    (dense if os.environ.get("HP_DENSE") == "1" else main)(sys.argv[1], sys.argv[2])
+    dense(sys.argv[1], sys.argv[2])

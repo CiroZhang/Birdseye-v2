@@ -23,7 +23,7 @@ from players import foot_point  # noqa: E402
 from rally_obs import MAX_R  # noqa: E402
 
 OUT = os.path.join(ROOT, "outputs", "cctv_side", "student_obs")
-MATCH = float(os.environ.get("SO_MATCH", "1.0"))  # m
+MATCH = 1.0  # m
 MIN_KP = 0.3
 
 
@@ -89,7 +89,7 @@ if __name__ == "__main__":
         i, n_ = map(int, sh.split("/")); uids = uids[i::n_]
     tot = 0
     for u in uids:
-        if os.path.exists(os.path.join(OUT, u + ".npz")) and not os.environ.get("SO_FORCE"):
+        if os.path.exists(os.path.join(OUT, u + ".npz")):
             continue
         try:
             o, n = build(u)

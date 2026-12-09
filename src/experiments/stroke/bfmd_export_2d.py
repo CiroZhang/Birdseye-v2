@@ -1,5 +1,5 @@
 """2D-keypoint baseline for the BFMD stroke classifier, in Birdseye v1's layout (as src/experiments/stroke/bfmd_export.py does for
-VIMO), so the same classifier (src/experiments/stroke/bfmd_stroke.py) sees the same rallies with 2D instead of 3D bodies.
+VIMO), so the same classifier (src/experiments/stroke/stroke3d.py) sees the same rallies with 2D instead of 3D bodies.
 
 Per side, the player is the YOLOv8-pose detection (outputs/bfmd/pose1280) whose mid-ankle is nearest the ankle pixel
 that src/detection/fb_vimo.py tracked for that side (outputs/bfmd/vimo_bc/<uid>.npz *_ankle_px), so 2D and 3D follow the same

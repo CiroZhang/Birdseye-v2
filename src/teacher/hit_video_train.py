@@ -92,7 +92,7 @@ def train(root, out):
     uids = sorted(u for u, d in lab.items() if "error" not in d and os.path.exists(os.path.join(root, u + ".mp4")))
     random.Random(1).shuffle(uids); nv = max(20, len(uids) // 20)
     va, tr = uids[:nv], uids[nv:]
-    seed = int(os.environ.get("SEED", "0")); torch.manual_seed(seed); random.seed(seed)   # ensemble members differ by seed
+    seed = 0; torch.manual_seed(seed); random.seed(seed)
     dtr, dva = Data(root, tr, lab, seed=seed), Data(root, va, lab, n_neg=15, seed=1)
     print(f"train {len(tr)} rallies {len(dtr)} windows ({sum(i[3] for i in dtr.items):.0f} pos); val {len(va)} rallies {len(dva)} windows", flush=True)
     L = lambda d, sh: torch.utils.data.DataLoader(d, batch_size=int(os.environ.get("BS", "32")), shuffle=sh, num_workers=int(os.environ.get("NW", "14")), drop_last=sh, persistent_workers=True)

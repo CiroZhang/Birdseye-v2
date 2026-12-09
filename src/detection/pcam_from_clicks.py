@@ -2,7 +2,7 @@
 Per session x camera: one centre C and one radial distortion term shared by all clicked frames, a rotation and focal
 length per frame; least squares on the clicked pixels (robust, so one mislabelled point cannot pull the fit).
 -> outputs/cctv/pcam_<cam>_<session>.json {C, k1, frames: {id: {rvec, f, rms, per-point px}}}"""
-import glob, json, os, sys
+import glob, json, os
 import numpy as np
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation

@@ -1,7 +1,7 @@
-"""YOLOv8x COCO 'tennis racket' (class 38) on every frame of the BFMD rally clips (as src/detection/run_racket.py for
-DroneData) -> outputs/bfmd/<RACKET_DIR>/<uid>.npz (counts per frame + boxes xyxy,conf; load with
+"""YOLOv8x COCO 'tennis racket' (class 38) on every frame of the FB_SET rally clips (as src/detection/run_racket.py for
+DroneData) -> outputs/<set>/racket/<uid>.npz (counts per frame + boxes xyxy,conf; load with
 players.load_rackets). Clip frame i = 30 fps rally frame i.
-usage: python src/detection/bfmd_racket.py [uid ...]   (env FB_SET=bfmd|bench, IMGSZ=1280, RACKET_DIR=racket; skips finished clips)"""
+usage: python src/detection/bfmd_racket.py [uid ...]   (env FB_SET=bfmd|bench|cctv|cctv_p1|cctv_p2|cctv_side, IMGSZ=1280; skips finished clips)"""
 import glob, os, sys, time
 
 import numpy as np
@@ -15,8 +15,7 @@ from ultralytics import YOLO
 FB_SET = os.environ.get("FB_SET", "bfmd")  # bench: FBBench clips (as src/detection/fb_track.py)
 CLIPS = os.path.join(ROOT, "data", *{"bfmd": ("bfmd", "clips"), "bench": ("fbbench", "hf_video_clips_qa"), "cctv": ("cctv", "clips"),
                                     "cctv_p1": ("cctv", "clips_p1"), "cctv_p2": ("cctv", "clips_p2"), "cctv_side": ("cctv", "clips_side")}[FB_SET])
-OUT = os.path.join(ROOT, "outputs", {"bfmd": "bfmd", "bench": "fb", "cctv": "cctv", "cctv_p1": "cctv_p1", "cctv_p2": "cctv_p2", "cctv_side": "cctv_side"}[FB_SET],
-                   os.environ.get("RACKET_DIR", "racket"))
+OUT = os.path.join(ROOT, "outputs", {"bfmd": "bfmd", "bench": "fb", "cctv": "cctv", "cctv_p1": "cctv_p1", "cctv_p2": "cctv_p2", "cctv_side": "cctv_side"}[FB_SET], "racket")
 IMGSZ = int(os.environ.get("IMGSZ", "1280"))
 model = YOLO(os.path.join(ROOT, "third_party", "weights", "yolov8x.pt"))
 uids = sys.argv[1:] or sorted(os.path.basename(p)[:-4] for p in glob.glob(os.path.join(CLIPS, "*.mp4")))

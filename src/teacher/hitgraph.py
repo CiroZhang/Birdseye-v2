@@ -11,17 +11,15 @@ so the objective is right and the search is not). Here the same model is searche
             solve's sparse jump cost), detections before the first and after the last flight cost a constant each.
 The best chain gives positions and velocities per frame, a start for teacher_dense._teach.
 """
-import os
-
 import numpy as np
 
 import teacher_dense as TE
 
-STRIDE = int(os.environ.get("T_HG_STRIDE", "3"))       # candidate hit frames every STRIDE frames (the solve refines)
-DMIN, DMAX = int(os.environ.get("T_HG_DMIN", "8")), int(os.environ.get("T_HG_DMAX", "80"))  # frames between two hits
-OFFS = (0.0,)                                           # m along the ray around its closest pass to a player
-HG_PX = float(os.environ.get("T_HG_PX", "8.0"))         # px: pixel scale of the chain (its hit times and depths are on a coarse grid)
-U_PX = 25.0                                             # px: a detection the chain leaves unexplained costs as much as this residual
+STRIDE = 3  # candidate hit frames every STRIDE frames (the solve refines)
+DMIN, DMAX = 8, 80  # frames between two hits
+OFFS = (0.0,)  # m along the ray around its closest pass to a player
+HG_PX = 8.0  # px: pixel scale of the chain (its hit times and depths are on a coarse grid)
+U_PX = 25.0  # px: a detection the chain leaves unexplained costs as much as this residual
 
 
 def _obs(V, fr):

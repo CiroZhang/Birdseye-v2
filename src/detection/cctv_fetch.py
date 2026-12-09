@@ -40,7 +40,7 @@ def fetch_piece(url, path, a, b, done):
                         done[0] += len(chunk)
         except SystemExit:
             raise
-        except Exception as e:  # dropped / timed out: resume this piece from what it has
+        except Exception:  # dropped / timed out: resume this piece from what it has
             time.sleep(min(5 * (attempt + 1), 60))
 
 
@@ -60,7 +60,7 @@ def fetch(arg, out_dir):
     stop = threading.Event()
 
     def report():
-        last, t0 = done[0], time.time()
+        last = done[0]
         while not stop.wait(30):
             now = done[0]
             print(f"{name} {now / total * 100:5.1f}%  {now / 2**30:.2f}/{total / 2**30:.2f} GB  "

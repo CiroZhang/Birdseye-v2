@@ -40,12 +40,12 @@ from hmr4d.utils.pylogger import Log
 from hmr4d.utils.video_io_utils import get_video_lwh, read_video_np
 from hmr4d.utils.preproc import Tracker, Extractor, VitPoseExtractor
 from hmr4d.utils.preproc.vitfeat_extractor import crop_and_resize, IMAGE_MEAN, IMAGE_STD
-from hmr4d.utils.geo.hmr_cam import get_bbx_xys_from_xyxy, estimate_K
+from hmr4d.utils.geo.hmr_cam import get_bbx_xys_from_xyxy
 from hmr4d.utils.geo_transform import compute_cam_angvel
 from hmr4d.utils.seq_utils import get_frame_id_list_from_mask, linear_interpolate_frame_ids, frame_id_to_mask, rearrange_by_mask
 from hmr4d.utils.net_utils import moving_average_smooth, detach_to_cpu, to_cuda
 from hmr4d.utils.smplx_utils import make_smplx
-from hmr4d.model.gvhmr.gvhmr_pl_demo import DemoPL  # registers model/gvhmr/gvhmr_pl_demo in the config store (as demo.py does)
+from hmr4d.model.gvhmr.gvhmr_pl_demo import DemoPL  # noqa: F401  registers model/gvhmr/gvhmr_pl_demo in the config store (as demo.py does)
 
 COURT_W, COURT_L, NET_Y = 6.1, 13.4, 6.7
 MARGIN_X, MARGIN_Y = 0.75, 2.0  # players lunge past side lines / retreat behind baselines
