@@ -61,9 +61,9 @@
 <div class="bar meth" id="methods"><span class="k">show</span></div>
 
 <div class="views">
-  <div class="view"><h2><b id="v0">Input view</b><span>what every method is given</span></h2>
+  <div class="view"><h2><b id="v0">Broadcast camera (input)</b></h2>
     <div class="stage" id="s0"><video id="vid0" muted playsinline preload="auto"></video><canvas id="c0"></canvas></div></div>
-  <div class="view"><h2><b id="v1">Held-out view</b><span>never seen; white rings = its own detections</span></h2>
+  <div class="view"><h2><b id="v1">Side camera (held out)</b></h2>
     <div class="stage" id="s1"><video id="vid1" muted playsinline preload="auto"></video><canvas id="c1"></canvas><div id="loading">loading…</div></div></div>
 </div>
 
@@ -193,7 +193,7 @@ async function load(id) {
   setPlay(false); $("loading").hidden = false;
   const e = IDX.find((x) => x.id === id);
   D = await (await fetch(`r/${id}.json`)).json();
-  $("v0").textContent = D.views[0][0].toUpperCase() + D.views[0].slice(1); $("v1").textContent = D.views[1][0].toUpperCase() + D.views[1].slice(1);
+  const VN = (v) => (v === "broadcast (input)" ? "broadcast camera (input)" : v); $("v0").textContent = VN(D.views[0])[0].toUpperCase() + VN(D.views[0]).slice(1); $("v1").textContent = D.views[1][0].toUpperCase() + D.views[1].slice(1);
   vids[0].src = `r/${id}_in.mp4`; vids[1].src = `r/${id}_ref.mp4`;
   $("scrub").max = D.T - 1;
   methodChips(); scores(e);

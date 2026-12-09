@@ -8,6 +8,8 @@
 *.npz
 *.mp4
 !docs/viewer/v/*.mp4
+!docs/viewer/vt/*.mp4
+!docs/reproj/r/*.mp4
 
 __pycache__/
 *.pyc
