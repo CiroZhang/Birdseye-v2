@@ -68,6 +68,7 @@
   .vid video, .vid canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .vid canvas { pointer-events: none; }
   .vid.input { background: #10161f; }
+  .vid.input video { filter: brightness(.55) saturate(.7); }  /* dimmed so the drawn detections stay readable */
   .note { color: var(--ink-3); font-size: 12.5px; margin: 8px 0 0; }
   .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 6px; }
   .stat { padding: 8px 12px; min-width: 0; }
@@ -136,7 +137,10 @@
           <button id="tTrail" class="on" title="Shuttle trail">trail</button>
           <button id="tFlight" title="Whole shuttle flight">flight path</button>
           <button id="tDrop" class="on" title="Shuttle height line and floor shadow">height</button>
-          <button id="tBody" title="Players as bodies, or the predicted joints">bodies</button>
+          <span class="show" id="tBody">
+            <button data-body="0" title="Players as the predicted joints">bones</button>
+            <button data-body="1" title="Players as bodies worn over the predicted joints">bodies</button>
+          </span>
           <span class="show" id="show" hidden>
             <button data-show="both" class="on" title="Student, with the teacher faded behind it">both</button>
             <button data-show="student" title="The student only (broadcast camera)">student</button>
@@ -153,8 +157,8 @@
       <div class="card">
         <h2 id="vidTitle">Broadcast video</h2>
         <div class="vid"><video id="video" muted playsinline preload="auto"></video></div>
-        <div id="ovBlock"><h2 style="margin-top:12px">Network input: camera + detections</h2>
-        <div class="vid input"><video id="video2" muted playsinline preload="none" hidden></video><canvas id="det"></canvas></div></div>
+        <div id="ovBlock"><h2 style="margin-top:12px">Network input: camera + detections, over the video</h2>
+        <div class="vid input"><video id="video2" muted playsinline preload="auto"></video><canvas id="det"></canvas></div></div>
       </div>
       <div class="card" id="statCard">
         <h2 id="statTitle">This rally, checked from the side camera</h2>
@@ -471,7 +475,7 @@
   let show = "both";  // teacher mode: both | student | teacher
   const video = $("video"), video2 = $("video2");
   function seekVideos() { const t = frame / D.fps; video.currentTime = t; video2.currentTime = t; }
-  const opts = { trail: true, flight: false, drop: true, body: MODE === "student" && Q.body !== "0" };
+  const opts = { trail: true, flight: false, drop: true, body: Q.body === "1" };  // bones by default; bodies on request
   let bodiesOK = null;  // null: not loaded yet; false: the model failed to load (bones are shown)
   // give each solid player a body: the student alone, or the teacher alone (with both on screen: bones, to compare)
   async function attachBodies() {
@@ -701,8 +705,13 @@
   $("speed").onchange = () => { for (const v of [video, video2]) v.playbackRate = parseFloat($("speed").value); };
   function toggle(id, key, fn) { $(id).onclick = () => { opts[key] = !opts[key]; $(id).classList.toggle("on", opts[key]); fn && fn(); setFrame(frame); }; }
   toggle("tTrail", "trail"); toggle("tFlight", "flight", buildFlight); toggle("tDrop", "drop");
-  toggle("tBody", "body", () => opts.body ? attachBodies() : dropBodies());
-  $("tBody").classList.toggle("on", opts.body);
+  const bodyBtns = document.querySelectorAll("#tBody button");
+  const markBody = () => bodyBtns.forEach((x) => x.classList.toggle("on", (x.dataset.body === "1") === opts.body));
+  bodyBtns.forEach((b) => b.onclick = () => {
+    opts.body = b.dataset.body === "1"; markBody();
+    opts.body ? attachBodies() : dropBodies(); setFrame(frame);
+  });
+  markBody();
   function seekFrom(ev) {
     const r = $("tl").getBoundingClientRect(); const x = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
     lastHit = 1e9; setFrame(x * (D.T - 1)); lastHit = Math.floor(frame); seekVideos();
@@ -768,7 +777,7 @@
     buildPlayers();
     bc = T_ ? null : setBroadcast(bcCam, D.cam);
     video.src = T_ ? D.video : `v/${uid}.mp4`; video.load();
-    video2.removeAttribute("src"); video2.load();  // the input panel is drawn, not filmed
+    if (T_) { video2.removeAttribute("src"); video2.load(); } else { video2.src = `v/${uid}.mp4`; video2.load(); }  // the same clip, under the drawn input
     $("ovBlock").hidden = T_; $("dispNote").hidden = T_; $("statCard").hidden = !T_;
     $("vidTitle").textContent = T_ ? "Four synchronised cameras (teacher only)" : "Broadcast video";
     $("statTitle").textContent = T_ ? "This rally, as training labels" : "This rally, checked from the side camera";
@@ -788,7 +797,10 @@
     document.querySelectorAll(".rally").forEach((b) => b.classList.toggle("on", b.dataset.uid === uid));
     const f0 = Math.max(0, ...D.players.map((p) => p.f0));
     lastHit = -1; setFrame(Q.f != null ? +Q.f : f0); resize();
-    for (const v of [video, video2]) v.addEventListener("loadeddata", () => { v.currentTime = frame / D.fps; }, { once: true });
+    for (const v of [video, video2]) {  // seek now (kept as the start position if the clip is not loaded yet) and again once it is
+      if (v.getAttribute("src")) v.currentTime = frame / D.fps;
+      v.addEventListener("loadedmetadata", () => { v.currentTime = frame / D.fps; }, { once: true });
+    }
     $("loading").style.display = "none";
   }
 
