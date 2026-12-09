@@ -1,5 +1,5 @@
-# tested with Python 3.13, CUDA 12.8 (RTX 5080). The VIMO teacher (src/detection/fb_vimo.py, src/detection/drone_vimo.py, src/detection/vimo_closeup.py)
-# runs in a separate environment: see third_party/tram's own requirements (timm 0.6.7, numpy 1.26).
+# tested with Python 3.13, CUDA 12.8 (RTX 5080). The VIMO steps (src/teacher/vimo.py)
+# run in a separate environment: see third_party/tram's own requirements (timm 0.6.7, numpy 1.26).
 numpy==2.2.6
 torch>=2.6
 opencv-python==4.11.0.86
