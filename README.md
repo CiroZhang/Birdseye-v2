@@ -1,13 +1,22 @@
+<div align="center">
+
 # Birdseye: Full 3D Rally Reconstruction from Monocular Badminton Video
 
-**[Project page and interactive 3D viewer](https://cirozhang.github.io/Birdseye-v2/)** · Paper: arXiv (link coming)
+[![Project page](https://img.shields.io/badge/Project-Page-1d6b4c?style=for-the-badge)](https://cirozhang.github.io/Birdseye-v2/)
+[![Interactive 3D viewer](https://img.shields.io/badge/Interactive-3D%20Viewer-2563eb?style=for-the-badge)](https://cirozhang.github.io/Birdseye-v2/viewer/)
+[![Paper](https://img.shields.io/badge/Paper-arXiv%20(coming)-b31b1b?style=for-the-badge)](#citation)
+[![License: MIT](https://img.shields.io/badge/License-MIT-555555?style=for-the-badge)](LICENSE)
+
+<a href="https://cirozhang.github.io/Birdseye-v2/viewer/"><img src="assets/example.png" alt="A Birdseye reconstruction in the interactive viewer, next to the broadcast video and the network's input" width="100%"></a>
+
+<sub>Click the image to open the interactive viewer: orbit around any rally, switch cameras, and compare with the broadcast video.</sub>
+
+</div>
 
 Birdseye turns an ordinary badminton broadcast into a full 3D rally: every player's 24 body joints, each racket's head
 and direction, the shuttle in every frame, and every hit, all in metres on the court. It needs only the 2D detections
-and calibration of the single broadcast camera, and reconstructs a whole rally in one forward pass of a 6.6M-parameter
-network.
-
-![The Birdseye viewer: a reconstructed rally next to the broadcast video and the network's input](assets/viewer.png)
+and calibration of the single broadcast camera, and reconstructs a whole rally feed-forward with a 6.6M-parameter
+network, without per-rally optimization.
 
 ## Why it is hard
 
