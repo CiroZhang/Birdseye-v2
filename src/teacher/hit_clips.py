@@ -6,13 +6,14 @@ Output outputs/cctv/hitclips/<uid>.mp4 and labels.json. Rallies in EXCLUDE (the 
 usage: python src/teacher/hit_clips.py [nproc]"""
 import glob, json, os, sys
 from multiprocessing import Pool
-
 import cv2
 import imageio_ffmpeg
 import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
-__import__("sys").path[:0] = [ROOT] + [os.path.join(ROOT, d) for d in ("src", "src/detection", "src/teacher", "src/student", "src/experiments/other_view", "src/experiments/stroke", "src/experiments/qa", "src/visualization")]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "src")]
+
+
 OUT = os.environ.get("HC_OUT", os.path.join(ROOT, "outputs", "cctv", "hitclips"))
 TEACH = os.path.join(ROOT, "outputs", "cctv", "teach")
 W, H = 256, 144

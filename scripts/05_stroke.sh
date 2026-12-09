@@ -8,19 +8,19 @@ S="ARCH=rallyphys STUDENT=1 TEACH=10 TEACH_DIR=teach_all XVIEW=0.05 SHUTTLE3D=20
 X=src/experiments/stroke
 BUILD=third_party/birdseye_v1/action/build_training_data_selfdetected.py
 # BFMD (data/bfmd/v2 = BFMD clips + labels prepared as in Birdseye v1)
-env $S CUDA_VISIBLE_DEVICES=-1 OUT_SD=${T}_sd        python -u $X/rallynet_bfmd_export.py
-env $S CUDA_VISIBLE_DEVICES=-1 OUT_SD=${T}own_sd OWN=1 python -u $X/rallynet_bfmd_export.py
+env $S CUDA_VISIBLE_DEVICES=-1 OUT_SD=${T}_sd        python -u $X/export_student.py
+env $S CUDA_VISIBLE_DEVICES=-1 OUT_SD=${T}own_sd OWN=1 python -u $X/export_student.py
 mkdir -p data/bfmd/$T && cp -r data/bfmd/v2/annotations data/bfmd/$T/
 BFMD_DATA_ROOT=data/bfmd/$T BFMD_SELFDETECTED_ROOT=data/bfmd/${T}_sd python -u $BUILD
-# FineBadminton-20K (src/detection/fb20k_prep.py prepares data/fb20k)
-env $S CUDA_VISIBLE_DEVICES=-1 REP=$T OWN=1 python -u $X/fbs_export.py
-env $S CUDA_VISIBLE_DEVICES=-1 REP=$T OWN=1 FILL=1 OUT_REP=${T}fill python -u $X/fbs_export.py
+# FineBadminton-20K (src/ingest/finebadminton20k.py prepares data/fb20k)
+env $S CUDA_VISIBLE_DEVICES=-1 REP=$T OWN=1 python -u $X/export_finebadminton.py
+env $S CUDA_VISIBLE_DEVICES=-1 REP=$T OWN=1 FILL=1 OUT_REP=${T}fill python -u $X/export_finebadminton.py
 BFMD_DATA_ROOT=data/fbs/${T}own BFMD_SELFDETECTED_ROOT=data/fbs/${T}own_sd python -u $BUILD
 # classifier
 export CFG=w32_d192_l4 BS=64 REFIT=1 FEAT=own
-BFMD_DATA_ROOT=data/bfmd/$T    SD=$PWD/data/bfmd/${T}own_sd KEEP=outputs/stroke_keep_bfmd.txt TAG=${T}own_w32_refit     python -u $X/stroke3d.py
-BFMD_DATA_ROOT=data/fbs/${T}own SD=$PWD/data/fbs/${T}fill_sd KEEP=outputs/stroke_keep_fbs.txt TAG=fbs_${T}own_w32_refit python -u $X/stroke3d.py
+BFMD_DATA_ROOT=data/bfmd/$T    SD=$PWD/data/bfmd/${T}own_sd KEEP=outputs/stroke_keep_bfmd.txt TAG=${T}own_w32_refit     python -u $X/classifier.py
+BFMD_DATA_ROOT=data/fbs/${T}own SD=$PWD/data/fbs/${T}fill_sd KEEP=outputs/stroke_keep_fbs.txt TAG=fbs_${T}own_w32_refit python -u $X/classifier.py
 
-# baselines (independent of the student): VIMO 3D (FEAT=pose on data/bfmd/v2, data/fbs/vimo), 2D (bfmd_export_2d.py ->
-# data/bfmd/k2d, data/fbs/2d), CNN on frames (INPUT=rgb, frames from bfmd_frames.py), VideoMAE (bfmd_rgb_stroke.py),
-# BST / BST-CG-AP / TemPose (stroke_baselines.py STAGE=build, then STAGE=train MODEL=...; SET=fbs W=32 for FB20K).
+# baselines (independent of the student): VIMO 3D (FEAT=pose on data/bfmd/v2, data/fbs/vimo), 2D (export_2d.py ->
+# data/bfmd/k2d, data/fbs/2d), CNN on frames (INPUT=rgb, frames from frames.py), VideoMAE (video_baseline.py),
+# BST / BST-CG-AP / TemPose (skeleton_baselines.py run with STAGE=build, then STAGE=train MODEL=...; SET=fbs W=32 for FB20K).

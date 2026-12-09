@@ -23,10 +23,13 @@ Per clip:
 import argparse, json, os, sys, time
 from pathlib import Path
 from collections import defaultdict
-
 import numpy as np
 import cv2
 import torch
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))  # repo root
+sys.path[:0] = [ROOT, os.path.join(ROOT, "src")]
+
 
 ROOT = Path(__file__).resolve().parents[3]  # repo root
 GV = Path(os.environ.get("GVHMR", ROOT / "third_party" / "GVHMR"))  # GVHMR checkout (zju3dv/GVHMR) with its weights

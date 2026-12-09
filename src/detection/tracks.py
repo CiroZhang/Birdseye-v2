@@ -3,12 +3,16 @@
 
 Offline (the whole rally is known), so gaps are filled by interpolating between the detections on
 either side, and noise is removed with a centred Gaussian filter (no lag)."""
+import os
+import sys
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
 from scipy.optimize import linear_sum_assignment
 
-from players import foot_point, lift_at_depth, players_3d
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
+sys.path[:0] = [ROOT, os.path.join(ROOT, "src")]
 
+from detection.people import foot_point, lift_at_depth, players_3d
 MAX_GAP = 30          # frames a joint / player may be missing and still be filled in (1 s)
 SIGMA_KP = 1.5        # frames, 2D keypoint smoothing
 SIGMA_FOOT = 3.0      # frames, ground position smoothing (sets the lifting depth, so it must be steady)
@@ -160,5 +164,3 @@ def _reach_box(uv):
     x1, y1 = k.max(0)
     w, h = x1 - x0, y1 - y0
     return x0 - 0.6 * w, y0 - 0.7 * h, x1 + 0.6 * w, y1 + 0.1 * h
-
-

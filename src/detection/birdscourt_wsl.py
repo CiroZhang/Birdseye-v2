@@ -3,6 +3,10 @@ usage (WSL): /root/bc_venv/bin/python src/detection/birdscourt_wsl.py <list.txt>
   list.txt: one image path per line (WSL paths); writes <out_dir>/<image stem>.json {point_name: [x, y]}"""
 import json, os, sys, traceback
 
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
+sys.path[:0] = [ROOT, os.path.join(ROOT, "src")]
+
+
 BC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "third_party", "BirdsCourt", "Model")
 sys.path.insert(0, BC)
 import court_detection  # noqa: E402

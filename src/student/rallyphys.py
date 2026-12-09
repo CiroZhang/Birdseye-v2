@@ -1,33 +1,55 @@
-"""RallyPhys: the rally as a small mechanical system whose forces a transformer predicts.
+"""The student network (RallyPhys): one broadcast rally's detections as camera rays in -> 3D players, rackets,
+shuttle and hits out. Library module; trained and evaluated by src/student/train.py.
 
-One principle: every entity moves under gravity, and any other force must come from a contact. The network
-explains the detections (camera rays, rally_obs) with as little unexplained force as it can:
+Inputs (featurize, from the rally_obs arrays of src/student/rays.py): per frame the camera centre and unit rays
+through each player's 17 keypoints, the shuttle detection and the racket boxes -- never pixels. A player's rays are
+cut by the vertical plane through their (smoothed) foot point: a view-independent first-guess body X0 in the court frame.
 
-  shuttle   the network's own per-frame position and velocity. Between hits its velocity changes only by gravity
-            and a learned aerodynamic force (Aero); an unexplained change is free only where the network itself
-            puts a hit, and hits are rare (impulse-sparse dynamics). The two-view teacher's shuttle and the side
-            camera's rays pin its depth.
-  player    a skeleton with bone lengths fixed per player (forward kinematics from bone directions). The pelvis
-            needs a supporting force to stay up, and support only exists while a foot is on the floor: players
-            stand on the floor because otherwise they would fall. That is what fixes depth along a single camera's
-            rays. Joints move with little effort (robust acceleration cost).
-  racket    a rigid stick in one hand (the network picks the hand once per player, helped by which wrist the racket
-            detections sit next to), held in the forearm's own frame; the wrist turns it with little effort.
+Tokens: per frame one token per player slot (P=4: X0, keypoint scores, foot point, viewing direction, camera centre,
+racket-hand vote), one for the shuttle (camera centre, ray, visibility, motion) and one per racket box (R=4: ray,
+size, score), each with a learned kind embedding and a sinusoidal time encoding.
 
-Training energy  E = E_obs (detections on their rays) + E_force (the above) + E_prior (hit labels where a dataset
-has them) + the teacher terms (cctv_teach shuttle, TRAM bodies, rackets).
+Transformer (Block, depth 6, d 256): each block attends over time within each token slot (track attention), then
+over the tokens of one frame (frame attention), so a player can look at the shuttle at contact and the shuttle at
+both hitters; then a feed-forward layer.
 
-Outputs: joints (T,P,17,3), racket_u, hit logit (T,P), shuttle (T,3), the TRAM-format joints24 (BODY24), plus the
-hit frames used."""
+Heads, decoded to 3D in the court frame:
+  player   per frame a pelvis shift, 12 bone directions (corrections to X0's) and face offsets; bone lengths per player
+           pooled over the window -> forward kinematics -> 17 COCO joints; a racket direction in each forearm's frame
+           and the racket hand (one per player) -> racket grip and head (GRIP_TO_HEAD); a hit logit; with BODY24 the
+           24 SMPL joints (TRAM format) as bounded offsets from the network's own skeleton.
+  shuttle  per frame a depth along the shuttle ray when seen, else a position (FREE_S: always a free position), and
+           a velocity; the contact point (knot) if the frame is a hit.
+
+Training energy (losses): every entity moves under gravity and any other force must come from a contact --
+  shuttle  between hits its velocity changes only by gravity and a learned aerodynamic force (Aero); an unexplained
+           change is free only where a hit is placed (impulse-sparse dynamics).
+  player   bone lengths fixed per player; the pelvis needs support, which exists only while a foot is on the floor;
+           joints move with little effort (robust acceleration cost).
+  racket   a rigid stick in one hand, held in the forearm's frame.
+plus the detections on their rays, hit labels where a dataset has them, the second-view terms (XSIDE, XVIEW,
+RACKET_TOP) and the teacher terms (shuttle, TRAM bodies, rackets, hits); weights from env (see the constants below).
+
+Outputs (forward): joints (T,P,17,3), racket_u, hit logit (T,P), shuttle (T,3), joints24 (BODY24), the hit frames
+used, and the intermediate terms the losses need.
+Also here: racket_hand (each player's racket hand from the racket detections), fix_head (face joints placed on the
+head) and the shared constants (slots, gravity + drag with terminal velocity 6.4 m/s, racket length).
+"""
+import sys
 import math
 import os
-
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import numpy as np
 
-from rallynet import ANKLE_H, CENTRE, GRIP_TO_HEAD, J, K_DRAG, P, R, SCALE, G, Block, time_enc, _angle_px
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
+sys.path[:0] = [ROOT, os.path.join(ROOT, "src")]
 
+from detection.court import L, W
+
+
+# ---- model, forward pass and losses --------------------------------------------------------------
 # skeleton: bone directions predicted per frame, lengths per player (m, for a 1.75 m adult; Winter's proportions)
 #  0 hip axis (pelvis->left hip; right = -)   1 l thigh  2 l shin  3 r thigh  4 r shin   5 trunk (pelvis->neck)
 #  6 shoulder axis (neck->left shoulder)      7 l upper arm  8 l forearm  9 r upper arm  10 r forearm  11 head
@@ -38,7 +60,7 @@ BONE_LEN = [0, 1, 2, 1, 2, 3, 4, 5, 6, 5, 6, 7]  # which length each bone uses (
 _X0_BONES = [(12, 11), (11, 13), (13, 15), (12, 14), (14, 16), None, (6, 5), (5, 7), (7, 9), (6, 8), (8, 10), None]
 _DOWN = [1, 2, 3, 4, 7, 8, 9, 10]
 HIT_THR = 0.5
-VTEACH = float(os.environ.get("VTEACH", "0"))  # VIMO bone-direction teacher weight (train_rallynet.vimo_teacher)
+VTEACH = float(os.environ.get("VTEACH", "0"))  # VIMO bone-direction teacher weight (student.train.vimo_teacher)
 S3D_W = float(os.environ.get("SHUTTLE3D", "0"))  # two-view 3D shuttle supervision weight (DroneData training matches)
 CON3D_W = float(os.environ.get("CONTACT3D", "0"))  # physical contact points: the hitter's racket head is there at a hit
 COCO_FLIP = [0, 2, 1, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11, 14, 13, 16, 15]  # COCO left <-> right
@@ -46,7 +68,7 @@ XSIDE_W = float(os.environ.get("XSIDE", "0"))  # side camera keypoints + racket 
 XVIEW_W = 0.05  # second fixed camera (CCTV side view): the 3D shuttle on its rays
 TCON_W = float(os.environ.get("TCON", "0"))  # the teacher's hits: the student's racket head meets the teacher's shuttle
 RTOP_W = float(os.environ.get("RACKET_TOP", "0"))  # second-view rackets: the racket's middle is on a top-drone racket ray
-TEACH_W = 10.0  # weight of the two-view teacher's dense 3D (src/teacher/cctv_teach.py)
+TEACH_W = 10.0  # weight of the two-view teacher's dense 3D (src/teacher/base_teacher.py)
 TMOT_W = float(os.environ.get("TMOT", "0"))  # teacher shuttle velocity + acceleration matching
 # TRAM-format bodies from the same network (24 SMPL joints), trained on the multi-camera teacher's TRAM bodies
 BODY24_W = float(os.environ.get("BODY24", "0"))
@@ -488,3 +510,155 @@ def losses(out, b, w=None):
     parts = {k: v * w.get(k, 1.0) for k, v in parts.items()}
     return sum(parts.values()), {k: float(v.detach()) for k, v in parts.items()}
 
+
+# ---- shared constants, input features, transformer block, geometry helpers --------------------------
+P, R, J = 4, 4, 17
+G = 9.81
+V_TERM = 6.4
+K_DRAG = G / V_TERM ** 2
+ANKLE_H = 0.12  # m, as players.foot_point (chosen on DroneData dev BD12-14)
+GRIP_TO_HEAD = 0.47  # m, hand to racket-head centre (675 mm racket, head 290 mm, grip 80 mm)
+SCALE = 5.0  # m, network coordinate unit
+CENTRE = np.array([W / 2, L / 2, 0.0], np.float32)
+
+
+# ------------------------------------------------------------------ features
+def _fill_smooth(v, sigma=3.0, max_gap=30):
+    from detection.tracks import _fill, _smooth
+    return _smooth(_fill(np.arange(len(v)), v, max_gap=max_gap, hold=10), sigma)
+
+
+def featurize(o):
+    """rally_obs arrays -> model inputs (numpy, float32). Body first guess X0: each keypoint ray cut by the vertical
+    plane through the player's (smoothed) foot point, facing the camera."""
+    C = o["C"].astype(np.float32)
+    T = len(C)
+    kd, kc = o["kp_dir"], o["kp_conf"]
+    root = np.full((T, P, 2), np.nan, np.float32)
+    X0 = np.zeros((T, P, J, 3), np.float32)
+    view = np.zeros((T, P, 3), np.float32)
+    present = np.zeros((T, P), np.float32)
+    for p in range(P):
+        f = o["foot"][:, p].astype(float)
+        if np.isfinite(f[:, 0]).sum() < 5:
+            continue
+        f = _fill_smooth(f)
+        root[:, p] = f
+        ok_t = np.isfinite(f[:, 0]) & np.isfinite(C[:, 0])
+        present[:, p] = ok_t & (kc[:, p].max(1) > 0)
+        n = np.c_[f - C[:, :2], np.zeros(T)]
+        n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
+        foot3 = np.c_[f, np.zeros(T)]
+        num = ((foot3 - C) * n).sum(1)  # (T,)
+        d = kd[:, p]  # (T,J,3)
+        den = (d * n[:, None]).sum(2)
+        lam = num[:, None] / np.where(np.abs(den) < 1e-6, np.nan, den)
+        X = C[:, None] + lam[..., None] * d
+        rel = X - foot3[:, None]
+        rel[kc[:, p] <= 0] = np.nan
+        from detection.tracks import _fill
+        for j in range(J):  # short gaps: interpolate the joint's offset from the feet
+            rel[:, j] = _fill(np.arange(T), rel[:, j], max_gap=30, hold=10)
+        X0[:, p] = np.nan_to_num(rel, nan=0.0)
+        h = foot3 - C
+        view[:, p] = np.nan_to_num(h / (np.linalg.norm(h, axis=1, keepdims=True) + 1e-9))
+    root = np.nan_to_num(root)
+    sd = o["sh_dir"].astype(np.float32)
+    dprev = np.zeros_like(sd); dnext = np.zeros_like(sd)
+    dprev[1:] = sd[1:] - sd[:-1]; dnext[:-1] = sd[1:] - sd[:-1]
+    sh_mot = np.nan_to_num(np.concatenate([dprev, dnext], 1) * 30.0)
+    return {"sh_mot": np.clip(sh_mot, -3, 3), "C": np.nan_to_num(C), "cam_ok": np.isfinite(o["C"][:, 0]).astype(np.float32),
+            "kp_dir": np.nan_to_num(kd).astype(np.float32), "kp_conf": kc.astype(np.float32),
+            "X0": np.clip(X0, -3, 3), "root": root, "view": view, "present": present,
+            "sh_dir": np.nan_to_num(o["sh_dir"]).astype(np.float32), "sh_vis": o["sh_vis"].astype(np.float32),
+            "rk_dir": np.nan_to_num(o["rk_dir"]).astype(np.float32), "rk_size": o["rk_size"].astype(np.float32),
+            "rk_conf": o["rk_conf"].astype(np.float32), "dt": np.float32(1.0 / float(o["fps"]))}
+
+
+# ------------------------------------------------------------------ model
+class Block(nn.Module):
+    def __init__(self, d, heads):
+        super().__init__()
+        self.n1, self.n2, self.n3 = nn.LayerNorm(d), nn.LayerNorm(d), nn.LayerNorm(d)
+        self.ta = nn.MultiheadAttention(d, heads, batch_first=True)
+        self.ea = nn.MultiheadAttention(d, heads, batch_first=True)
+        self.ff = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d))
+
+    def forward(self, x, tmask, emask):
+        B, T, E, D = x.shape
+        h = self.n1(x).permute(0, 2, 1, 3).reshape(B * E, T, D)  # over time, per slot
+        km = ~tmask.permute(0, 2, 1).reshape(B * E, T)
+        km[km.all(1)] = False  # an empty slot attends to itself (output masked out later)
+        a = self.ta(h, h, h, key_padding_mask=km, need_weights=False)[0]
+        x = x + a.reshape(B, E, T, D).permute(0, 2, 1, 3)
+        h = self.n2(x).reshape(B * T, E, D)  # over entities, per frame
+        km = ~emask.reshape(B * T, E)
+        km[km.all(1)] = False
+        a = self.ea(h, h, h, key_padding_mask=km, need_weights=False)[0]
+        x = x + a.reshape(B, T, E, D)
+        return x + self.ff(self.n3(x))
+
+
+def time_enc(T, d, device):
+    t = torch.arange(T, device=device, dtype=torch.float32)[:, None]
+    k = torch.exp(torch.arange(0, d, 2, device=device, dtype=torch.float32) * (-math.log(1e4) / d))
+    pe = torch.zeros(T, d, device=device)
+    pe[:, 0::2], pe[:, 1::2] = torch.sin(t * k), torch.cos(t * k)
+    return pe
+
+
+def fix_head(Jt):
+    """Face joints (COCO 0-4) are rarely seen from behind and no loss shapes them: place them at head height above
+    the neck (nose 0.22 m up, 6 cm forward of the shoulder line; eyes and ears around it). Numpy, (...,17,3)."""
+    J = Jt.copy()
+    ls, rs = J[..., 5, :], J[..., 6, :]
+    neck = 0.5 * (ls + rs)
+    side = rs - ls
+    side[..., 2] = 0
+    side /= np.linalg.norm(side, axis=-1, keepdims=True) + 1e-9
+    fwd = np.stack([-side[..., 1], side[..., 0], np.zeros_like(side[..., 0])], -1)  # left->right x up = facing
+    up = np.array([0, 0, 1.0])
+    head = neck + 0.22 * up
+    J[..., 0, :] = head + 0.06 * fwd
+    J[..., 1, :] = head + 0.03 * fwd - 0.03 * side + 0.03 * up
+    J[..., 2, :] = head + 0.03 * fwd + 0.03 * side + 0.03 * up
+    J[..., 3, :] = head - 0.07 * side
+    J[..., 4, :] = head + 0.07 * side
+    return J
+
+
+# ------------------------------------------------------------------ geometry
+def _angle_px(X, C, d):
+    v = F.normalize(X - C, dim=-1)
+    return (v - d).norm(dim=-1) * 1000.0  # ~ px at f = 1000
+
+
+def racket_hand(joints, f, return_vote=False):
+    """One racket hand per player slot for the whole rally (numpy): 0 = left wrist, 1 = right. Each frame votes for
+    the wrist whose camera ray passes closest to a detected racket box (within ~0.1 rad); without racket votes, the
+    wrist held further from the hips. -> (P,) int"""
+    C = f["C"][:, None]
+    lw, rw = joints[..., 9, :], joints[..., 10, :]
+    mid = 0.5 * (joints[..., 11, :] + joints[..., 12, :])
+    pres = f["present"] > 0
+    rk = f["rk_dir"] * (f["rk_conf"] > 0)[..., None]  # (T,R,3), zero = no box
+
+    def gap(w):  # (T,P) angle (rad) from the wrist's ray to the nearest racket ray
+        d = w - C
+        d = d / (np.linalg.norm(d, axis=-1, keepdims=True) + 1e-9)
+        a = np.linalg.norm(d[:, :, None] - rk[:, None], axis=-1)
+        a[np.broadcast_to((f["rk_conf"] <= 0)[:, None], a.shape)] = np.inf
+        return a.min(-1)
+    gl, gr = gap(lw), gap(rw)
+    near = pres & (np.fmin(gl, gr) < 0.1)
+    reach = np.linalg.norm(rw - mid, axis=-1) - np.linalg.norm(lw - mid, axis=-1)
+    hand = np.ones(joints.shape[1], int)
+    vote = np.full(joints.shape[1], 0.5, np.float32)  # share of racket votes for the right hand (0.5: none)
+    for q in range(joints.shape[1]):
+        v = near[:, q]
+        if v.sum() >= 5:
+            vote[q] = (gr[v, q] < gl[v, q]).mean()
+            hand[q] = int(vote[q] >= 0.5)
+        elif np.isfinite(reach[pres[:, q], q]).any():
+            hand[q] = int(np.nanmedian(reach[pres[:, q], q]) >= 0)
+    return (hand, vote) if return_vote else hand

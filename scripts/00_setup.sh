@@ -14,7 +14,7 @@ git -C third_party/TrackNetV3 apply ../../scripts/TrackNetV3.patch 2>/dev/null |
 # third_party/birdseye_v1 (shuttle_physics.py + action/): Birdseye v1 code, ships with the release bundle.
 # TrackNetV3 checkpoints -> third_party/TrackNetV3/ckpts/TrackNet_best.pt (from the TrackNetV3 README).
 # TRAM/VIMO: third_party/tram/data/pretrain/vimo_checkpoint.pth.tar and data/smpl/SMPL_NEUTRAL.pkl (TRAM README,
-#   SMPL needs registration), then:  python src/detection/smpl_dechumpy.py third_party/tram/data/smpl/SMPL_NEUTRAL.pkl
+#   SMPL needs registration), then:  python src/ingest/smpl_dechumpy.py third_party/tram/data/smpl/SMPL_NEUTRAL.pkl
 # YOLOv8 weights (downloaded by ultralytics on first use):
 mkdir -p third_party/weights
 for w in yolov8x-pose.pt yolov8x.pt; do

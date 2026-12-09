@@ -12,32 +12,48 @@ every hit, in metres on the court.
 
 ## Layout
 
+The code follows the method figure: detections -> teacher (all four CCTV cameras) -> student (broadcast view only).
+
 ```
 src/
-  detection/              2D detection + calibration. Scripts: CCTV ingest, TrackNet, YOLO pose/rackets, BirdsCourt,
-                          side/close-up cameras, VIMO bodies, DroneData preprocessing + ground truth.
-                          Modules: court.py (court + camera model), courtfit.py, camtrack.py, players.py, tracknet.py,
-                          refine2d.py, tracks.py, twoview.py
-  teacher/                four-camera teacher. Scripts: video hit detector, close-up self-calibration, body / racket /
-                          shot fit, label export (teacher_rally.sh = one rally).
-                          Modules: teacher.py, teacher_dense.py, hitgraph.py, rallyseg.py, shuttle3d.py (physics),
-                          footlock.py, hitclf.py, pipeline.py, broadcast.py
-  student/                train_rallynet.py (training + hit eval), side_obs.py / top_obs.py.
-                          Modules: rallyphys.py (the network), rallynet.py, rally_obs.py (detections -> camera rays,
-                          the model's input), vcam.py, poseprior.py, hitnet.py
+  ingest/                 getting the footage: CCTV download, rally cutting, audio, train/test split
+                          (cctv_ingest.sh runs one whole session), DroneData download, FineBadminton-20K clips
+  detection/              per-view 2D detections and cameras
+    shuttle.py              TrackNetV3 + sub-pixel refinement       shuttle_closeup.py   blur streaks in the close-ups
+    people.py               YOLOv8x-pose players                    rackets.py           YOLOv8x racket boxes
+    court.py                court + camera model                    court_lines.py       line-based calibration
+    calibrate.py            BirdsCourt (broadcast, DroneData), DroneData lines, fixed side camera
+    camera_track.py         per-frame cameras for cuts/pans         closeup_cameras.py   pan-tilt-zoom close-ups
+    broadcast.py            shuttle + pose on broadcast clip sets   multiview_people.py  players across all cameras
+    dronedata.py            DroneData two-drone ground truth        dronedata_poses.py, tracks.py, dronedata.sh
+  teacher/                the multi-camera teacher (training only)
+    triangulation.py        broadcast + side: shuttle and players   vimo.py              VIMO/TRAM 3D bodies per camera
+    closeup_selfcal.py      close-up cameras from the players       base_teacher.py      two-view physics teacher (seeds hits)
+    hit_clips.py, hit_model.py, hit_audio.py, hit_labels.py, hit_decode.py     the hit detector and its labelling rounds
+    physics.py              drag + gravity shuttle flights          shuttle.py           shot-by-shot shuttle fit
+    bodies.py, wrists.py, rackets.py                                bodies / wrists / rackets fitted to every camera
+    export.py               labels for the student                  teacher_rally.sh     one rally, end to end
+  student/                RallyPhys, broadcast view only
+    rays.py                 detections -> camera rays (the input)   rallyphys.py         the network (tokens, frame/track
+    train.py                training + evaluation                                         attention, heads, decode to 3D)
+    virtual_cameras.py      teacher rallies seen from new cameras   second_view.py       side / top-drone training targets
   experiments/
-    other_view/           held-out-view check (Table 1): xview_eval.py, eval_shuttle.py, racket_xview.py, summarize.py,
-                          gvhmr_run.py; baseline re-implementations monotrack_fit.py, freetrack_fit.py
-    stroke/               stroke recognition on BFMD and FineBadminton-20K (Table 2)
-    qa/                   FBBench question answering (Table 3)
-  visualization/          site exports: 3D viewer, teacher viewer, reprojection figure
+    other_view/           Table 1: evaluate.py (every method scored in a camera it never saw), shuttle_dronedata.py,
+                          rackets.py, summarize.py; baselines monotrack.py, freetrack.py, gvhmr_run.py + gvhmr_extract.py
+    stroke/               Table 2: classifier.py on export_*.py features; video_baseline.py, skeleton_baselines.py
+    qa/                   Table 3: questions.py (+ questions_check.py), scene.py, frames.py, finetune.py, api_models.py
+  visualization/          viewer.py (project-page 3D viewers), reprojection.py (reprojection figure)
 scripts/                  00_setup.sh ... 06_qa.sh -- the whole pipeline in order, exact settings;
                           TrackNetV3.patch (Windows + 4K loading fix, applied by 00_setup.sh)
+tests/                    golden.sh + compare.py: rerun a few rallies through every stage, compare with a saved copy
 results/                  the paper's result files (per-rally errors, stroke scores)
   other_view/{students,baselines}   stroke/{bfmd,finebadminton}   qa/ (pending: rerun on the final student)
 annotations/              the only hand-made inputs: train/test split, close-up court clicks, 147-rally hit answer key,
                           rally lists, stroke-test keep lists
 ```
+
+Every script prints its usage when run without arguments. Modules import each other as packages
+(`from detection.court import Camera`).
 
 `data/`, `outputs/` and `third_party/` are not in git (videos, intermediate files, checkpoints, other repos).
 Every script resolves paths from the repo root, so run everything from there.
@@ -56,10 +72,13 @@ bash scripts/06_qa.sh                    # Table 3
 python src/experiments/other_view/summarize.py results/other_view/students/*.json results/other_view/baselines/*.json
 ```
 
-The scripts are the exact commands behind the paper. Two caveats:
-- The hit-label decoder (02_teacher.sh, `hit_pick.py` / `hit_decode.py`) was originally run against an answer-key file
-  (`gt_hits_mv.json`) that no longer exists, so `hits_all.json` can only be rebuilt approximately. Ship the released
-  `outputs/cctv/hits_all.json` to reproduce the teacher exactly.
+The scripts are the exact commands behind the paper. Caveats:
+- `hit_decode.py label` rebuilds the paper's `hits_all.json` (same hit frames and hitters; the per-hit confidences vary
+  slightly run to run because the audio models run on the GPU). The hit-picker evaluation (`hit_decode.py pick`) needs a
+  candidates file (`gt_hits_mv.json`) that no longer exists.
+- The base teacher (`base_teacher.py run`, outputs/cctv/teach_best) does not reproduce the saved files exactly with
+  these settings; it only seeds the hit labels and the racket grip prior. The paper teacher's bodies, rackets and shot
+  fits (teacher_rally.sh) do reproduce exactly.
 - Steps marked `[cluster]` ran as Slurm arrays and steps marked `[UNCONFIRMED]` have no surviving log of the exact
   flags; the line given is our best reconstruction.
 

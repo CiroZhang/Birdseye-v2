@@ -1,8 +1,12 @@
 """Table 1 numbers from the per-rally result files: median over rallies of each rally's median error (cm), with a
 95% bootstrap half-width over rallies (2000 resamples, seed 0).
 usage: python src/experiments/other_view/summarize.py results/other_view/students/cctv_sd0.json ..."""
+import os
 import json, sys
 import numpy as np
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))  # repo root
+sys.path[:0] = [ROOT, os.path.join(ROOT, "src")]
 
 
 def summary(vals, n_boot=2000, seed=0):

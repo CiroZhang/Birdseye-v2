@@ -4,12 +4,12 @@
 # footage BD26-30 (no hits, no 3D labels). One RTX 5080; sa1..sd0 take ~1 day.
 set -e
 export PYTHONUTF8=1 OMP_NUM_THREADS=1
-RUN="python -u src/student/tf32run.py src/student/train_rallynet.py train"
+RUN="python -u src/student/train.py train"
 
 # side-camera observations used by the cross-view training term (XSIDE), 16 shards
-for i in $(seq 0 15); do SO_SHARD=$i/16 python src/student/side_obs.py & done; wait
+for i in $(seq 0 15); do SO_SHARD=$i/16 python src/student/second_view.py side & done; wait
 # top-drone observations for the label-free fine-tune (lf1 only)
-python src/student/top_obs.py
+python src/student/second_view.py top
 
 BASE="ARCH=rallyphys RK_DETACH=obs CONTACT3D=20 RACKET_TOP=100 DRONE_DEV=0 PRIOR=0 FOOT=0 HOLDOUT=outputs/jobs/holdout_dv.txt RK_TEACH_DIR=racket_tp RKT=100 XSIDE=0.2 B24_MINCAM=0 WORKERS=16"
 A="VTEACH=30 STUDENT=1 TEACH=10 TEACH_DIR=teach_all BODY_DIR=body_tp XVIEW=0.05 SHUTTLE3D=20"

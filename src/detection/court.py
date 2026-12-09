@@ -5,9 +5,15 @@ World frame (same as Birdseye): x across the court width 0..6.1 (x=0 is the back
 LEFT doubles sideline), y along the length 0..13.4 (y=0 is the baseline nearest the back-view
 camera), z up, metres.
 """
+import os
+import sys
 import cv2
 import numpy as np
 from scipy.optimize import least_squares
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 2))  # repo root
+sys.path[:0] = [ROOT, os.path.join(ROOT, "src")]
+
 
 W, L = 6.1, 13.4
 NET_Y = L / 2
