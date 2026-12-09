@@ -491,7 +491,7 @@ def broadcast(uids=()):
 # ---- Close-up player cameras -----------------------------------------------------------------------------
 from scipy.spatial.transform import Rotation  # noqa: E402
 
-CLOSEUP_CLIPS = os.environ.get("VC_CLIPS", "D:/BirdsBench/cctv")
+CLOSEUP_CLIPS = os.environ.get("VC_CLIPS", os.path.join(ROOT, "data", "cctv"))  # clips_p1 / clips_p2 per rally
 SYNC = {"p1": -7.5, "p2": -6.9}  # close-up frame k shows TV time k - SYNC (base_teacher.PCAM_SYNC)
 SIZE = (864, 486)
 CLOSEUP_SLOTS = ("bottom0", "bottom1", "top0", "top1")

@@ -1,8 +1,8 @@
 own shuttle present in 1.000 of frames
 loaded in 45s: hits train 7003 sel 2053 test 1863
-C:\Users\sshuser\Desktop\Birdseye-v2\tools\stroke3d.py:193: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+tools\stroke3d.py:193: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
   self.enc = nn.TransformerEncoder(layer, L)
-C:\Users\sshuser\Desktop\Birdseye-v2\tools\stroke3d.py:193: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+tools\stroke3d.py:193: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
   self.enc = nn.TransformerEncoder(layer, L)
 RESULT sd0own_w32_refit seed 0: epoch 16 sel macroF1=0.640 | test at true hits acc=0.815 macroF1=0.747 (n=1863)
 RESULT sd0own_w32_refit seed 1: epoch 26 sel macroF1=0.656 | test at true hits acc=0.811 macroF1=0.742 (n=1863)

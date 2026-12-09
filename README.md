@@ -88,11 +88,34 @@ Held-out view, median of per-rally median errors (cm, ± 95% bootstrap half-widt
 
 | | CCTV player | CCTV shuttle | DroneData player | DroneData shuttle |
 |---|---|---|---|---|
-| MonoTrack | | 246.0 ± 13.2 | | |
-| FreeTrack | | 231.6 ± 15.6 | | |
+| MonoTrack | | 246.0 ± 13.2 | | 133 ± 8 |
+| FreeTrack | | 231.6 ± 15.6 | | 159 ± 13 |
 | TRAM | 64.1 ± 3.4 | | 33.8 ± 0.9 | |
 | GVHMR | 157.0 ± 4.5 | | 32.8 ± 1.1 | |
 | Birdseye (zero-shot, sd0) | 8.1 ± 0.2 | 23.2 ± 1.2 | 22.0 ± 0.6 | 90.9 ± 5.3 |
 | Birdseye + DroneData (lf1) | 8.1 ± 0.2 | 22.8 ± 1.3 | 25.3 ± 0.8 | 36.4 ± 2.1 |
 
 Stroke recognition (accuracy / macro-F1, 3 seeds): Birdseye 3D — BFMD 81.5 / 74.8, FineBadminton-20K 82.1 / 80.0.
+
+## Data
+
+No videos or datasets are redistributed here. `src/ingest/` downloads or prepares each source from its own release:
+CCTV multi-camera broadcasts, DroneData (two-drone badminton recordings), BFMD and FineBadminton-20K / FBBench.
+Use them under their own licences and terms. `annotations/` holds only our split files, hand clicks and the hit
+answer key.
+
+## License
+
+Code: MIT (see `LICENSE`). Third-party repositories fetched by `scripts/00_setup.sh` (TrackNetV3, TRAM/VIMO, GVHMR,
+BirdsCourt, ...) keep their own licences.
+
+## Citation
+
+```bibtex
+@article{zhang2026birdseye,
+  title   = {Birdseye: Full 3D Rally Reconstruction from Monocular Badminton Video},
+  author  = {Zhang, Ciro},
+  journal = {arXiv preprint},
+  year    = {2026}
+}
+```

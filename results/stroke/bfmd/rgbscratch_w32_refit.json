@@ -15,7 +15,7 @@
   "drop": 0.1
  },
  "refit": true,
- "frames": "C:\\Users\\sshuser\\desktop\\Birdseye-v2\\data\\bfmd\\frames128",
+ "frames": "data/bfmd/frames128",
  "runs": [
   {
    "seed": 0,

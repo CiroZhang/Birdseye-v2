@@ -33,7 +33,7 @@ import experiments.other_view.freetrack as FTF  # noqa: E402
 
 # ---- export: every method projected into both views ------------------------------------------------
 
-CLIPS = os.environ.get("CCTV_CLIPS", "D:/BirdsBench/cctv")  # data/cctv points at a moved share
+CLIPS = os.environ.get("CCTV_CLIPS", os.path.join(ROOT, "data", "cctv"))  # clips/ and clips_side/ per rally
 SMPL_ANK = (7, 8)
 CAP = {}  # the callables MonoTrack / FreeTrack return, captured as the eval code calls them
 
@@ -100,9 +100,20 @@ def birdseye(tag, st, uid):
 
 
 def gvhmr(path, T):
+    """GVHMR mid-ankles (T, n, 3), plus its 24 court-frame joints (T, n, 24, 3) when the full output of
+    experiments/other_view/gvhmr_run.py (p<i>_joints_court) is in outputs/gvhmr/raw (the scored files keep only ankles)."""
     from experiments.other_view.evaluate import gvhmr_feet
     A = gvhmr_feet(path, T) if os.path.exists(path) else None
-    return A
+    raw = os.path.join(ROOT, "outputs", "gvhmr", "raw", os.path.basename(path))
+    if A is None or not os.path.exists(raw):
+        return dict(F=A) if A is not None else None
+    v = np.load(raw, allow_pickle=True)
+    J = np.full((T, int(v["n_players"]), 24, 3), np.nan)
+    for i in range(int(v["n_players"])):
+        f = v[f"p{i}_frames"]
+        ok = f < T
+        J[f[ok], i] = v[f"p{i}_joints_court"][ok]
+    return dict(F=A, J=J)
 
 
 def cut(src, dst, start, fps, n, width=960):
@@ -142,7 +153,7 @@ def cctv(uid, out):
     M["tram"] = dict(F=A[:, :, list(SMPL_ANK)].mean(2), J=A)
     G = gvhmr(os.path.join(ROOT, "outputs", "gvhmr", "cctv", uid + ".npz"), T)
     if G is not None:
-        M["gvhmr"] = dict(F=G)
+        M["gvhmr"] = G
     trk = CT.track(os.path.join(ROOT, "outputs", "cctv", "refined", uid + ".json"))
     ref = {"s": [rnd(np.asarray(sh[k]) / side.size) if k in sh else None for k in range(T)],
            "f": [[rnd(np.asarray(x) / side.size) for x in pl[k]] if k in pl else [] for k in range(T)]}
@@ -180,7 +191,7 @@ def drone(uid, out):
     M["tram"] = dict(F=A[:, :, list(SMPL_ANK)].mean(2), J=A)
     G = gvhmr(os.path.join(ROOT, "outputs", "gvhmr", "drone", uid + ".npz"), T)
     if G is not None:
-        M["gvhmr"] = dict(F=G)
+        M["gvhmr"] = G
     tt = g["top_track"]
     ts = {int(round(f + off)): np.asarray(p, float) for f, p in zip(tt["frames"], np.array(tt["px"], float).reshape(-1, 2))}
     rp = {}
