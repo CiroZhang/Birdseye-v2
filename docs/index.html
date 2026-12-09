@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Birdseye</title>
+<title>Birdseye: Full 3D Rally Reconstruction from Monocular Badminton Video</title>
 <meta name="description" content="Birdseye: 3D badminton rallies (players, rackets, shuttle and hits) from a single broadcast camera, learned from a multi-view physics teacher.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -79,122 +79,79 @@
   ul.lim li { margin-bottom: 8px; }
   pre { background: var(--soft); border-radius: 10px; padding: 16px 18px; font: 13.5px/1.55 "JetBrains Mono", ui-monospace, monospace;
         overflow-x: auto; color: var(--ink); margin: 0; }
+  .paperfig img { display: block; width: 100%; height: auto; border-radius: 8px; }
+  .paperfig.bordered img { border: 1px solid var(--line); }
+  .two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; align-items: center; margin: 10px 0 4px; }
+  @media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  .two p { margin: 0 0 10px; }
+  .wide-fig { margin: 22px 0 6px; width: min(1408px, calc(100vw - 32px)); position: relative; left: 50%; transform: translateX(-50%); }
   footer { color: var(--ink-3); font-size: 14px; text-align: center; padding-block: 40px 48px; border-top: 1px solid var(--line); margin-top: 48px; }
 </style>
 </head>
 <body>
 
 <header class="hero container">
-  <h1><span class="name">Birdseye</span>: 3D Badminton Rallies from One Broadcast Camera</h1>
-  <p class="sub">Players, rackets, the shuttle and every hit in metres, learned from a multi-view physics teacher.</p>
+  <h1><span class="name">Birdseye</span>: Full 3D Rally Reconstruction from Monocular Badminton Video</h1>
+  <p class="sub">Every player's body, each racket, the shuttle and every hit, in metres on the court, from a single broadcast camera, learned from a four-camera physics teacher.</p>
   <p class="authors"><a href="https://github.com/CiroZhang">Ciro Zhang</a></p>
   <p class="venue">Paper under review</p>
   <div class="links">
     <span class="btn off" title="Available after review"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zM14 3.5V8h4.5z"/></svg>Paper (soon)</span>
     <a class="btn" href="https://github.com/CiroZhang/Birdseye-v2"><svg viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>Code</a>
     <a class="btn" href="viewer/"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3 6.6 3.7L12 11.7 5.4 8zM5 9.7l6 3.4v6.6l-6-3.4zm8 10V13.1l6-3.4v6.6z"/></svg>Interactive viewer</a>
-    <a class="btn" href="https://github.com/CiroZhang/Birdseye-v2/tree/main/results/recon_xview"><svg viewBox="0 0 24 24"><path d="M4 20h16v2H4zM6 10h3v8H6zm5-6h3v14h-3zm5 9h3v5h-3z"/></svg>Results &amp; logs</a>
+    <a class="btn" href="https://github.com/CiroZhang/Birdseye-v2/tree/main/results"><svg viewBox="0 0 24 24"><path d="M4 20h16v2H4zM6 10h3v8H6zm5-6h3v14h-3zm5 9h3v5h-3z"/></svg>Results &amp; logs</a>
   </div>
 </header>
 
 <div class="container wide">
   <div class="teaser frame"><iframe src="viewer/?embed=1" title="Interactive 3D rally viewer" loading="lazy" allow="fullscreen"></iframe></div>
-  <p class="caption"><b>Try it.</b> Press play, drag to orbit, or press 1&ndash;6 for cameras. Birdseye reconstructs
-    each rally from the broadcast video alone; on the right are that video and what the network is given from it: the
-    calibrated camera and the detected keypoints, shuttle and racket boxes, drawn over the video (the network itself
-    gets no pixels). The doubles rallies come
-    from matches the network never trained on; every held-out match is doubles, so the three singles rallies come
-    from training matches. <a href="viewer/">Open full screen &rarr;</a></p>
+  <p class="caption"><b>Try it.</b> Press play, drag to orbit, or press 1&ndash;6 for cameras. Birdseye reconstructs each rally from the broadcast video alone; on the right are that video and what the network is given from it: the calibrated camera and the detected keypoints, shuttle and racket boxes, drawn over the video (the network itself gets no pixels). The first six rallies come from training matches but were kept out of training; the last six come from matches the network never saw. <a href="viewer/">Open full screen &rarr;</a></p>
 </div>
 
 <section class="container abstract">
   <div class="narrow">
   <h2>Abstract</h2>
-  <p>A single broadcast camera cannot measure depth along its own sight-lines, so a rally filmed from behind the court
-    can look right in the picture and still be metres off in 3D. Badminton makes this hard: the shuttle is small, fast
-    and often lost, and players hide each other. We learn which depths are plausible from footage that does show depth.
-    A <b>multi-view teacher</b> runs offline on matches filmed by four synchronised cameras: it fits physically valid
-    shuttle flight, bodies, rackets and hits to every view, turning 1,351 rallies into 3D labels with no manual 3D
-    annotation. A <b>6.6M-parameter student</b> then sees only the broadcast view's 2D
-    detections, as camera rays, and reconstructs the whole rally in one forward pass: every player's 24 joints, their
-    rackets, the shuttle and the hits.</p>
-  <p>We check every method in a camera it never sees. On held-out matches the student's shuttle is 23&nbsp;cm from the
-    side camera's sight-lines, against 232&ndash;246&nbsp;cm for shot-by-shot physics fits, and its players are 8&nbsp;cm
-    off against 64&ndash;157&nbsp;cm for recent human-mesh methods, while running faster than all of them. With no labels
-    from a new venue and viewpoint, a drone, it still beats every baseline, and it adapts to that venue from raw
-    footage alone. For stroke classification the 3D state is
-    as good an input as 2D keypoints and better than video.</p>
+  <p>A single broadcast camera leaves the depth of players and the shuttle ambiguous. Birdseye reconstructs badminton
+    rallies in court coordinates from 2D detections in one calibrated view, recovering player joints, racket head
+    positions and shaft directions, the shuttle trajectory, and hit events. An offline teacher uses four synchronized
+    views and geometric and motion constraints to generate training targets for 1,308 rallies without manual 3D
+    annotation. A 6.6M-parameter student learns from these targets and uses only the broadcast view at inference.</p>
+  <p>On held-out CCTV matches, Birdseye achieves median point-to-ray errors of 8.1&nbsp;cm at player ankle midpoints and
+    23.2&nbsp;cm for the shuttle in a second camera, compared with 64.1&ndash;157&nbsp;cm and 232&ndash;246&nbsp;cm for
+    the respective baselines. On DroneData, label-free fine-tuning on five separate matches reduces shuttle error from
+    90.9&nbsp;cm to 36.4&nbsp;cm. Birdseye's reconstructed features achieve 81.5% stroke classification accuracy on BFMD,
+    compared with 79.7% for 2D detections under the same classifier. On the 2,330-question FBBench evaluation subset,
+    zero-shot Gemini 3.8 Flash reaches 77.1% accuracy with Birdseye reconstructions as text, compared with 68.7% with
+    video.</p>
   </div>
 </section>
 
 <section class="container">
   <div class="narrow">
   <h2>Method</h2>
-  <figure class="fig">
-    <svg viewBox="0 0 960 360" role="img" aria-label="Teacher and student overview">
-      <defs>
-        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a525c"/></marker>
-        <linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#eaf4ef"/><stop offset="1" stop-color="#f6fbf8"/></linearGradient>
-        <linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#fbf3df"/><stop offset="1" stop-color="#fffaf0"/></linearGradient>
-      </defs>
-      <style>
-        .t { font: 600 15px "Noto Sans", sans-serif; fill: #1f2328; }
-        .s { font: 400 13px "Noto Sans", sans-serif; fill: #4a525c; }
-        .k { font: 600 12px "Noto Sans", sans-serif; fill: #7a838e; letter-spacing: .08em; }
-        .box { fill: #ffffff; stroke: #c9cfd6; stroke-width: 1.2; }
-        .cam { fill: #24292f; }
-      </style>
-      <rect x="10" y="12" width="940" height="150" rx="14" fill="url(#tg)"/>
-      <text class="k" x="28" y="38">TEACHER · OFFLINE, TRAINING MATCHES ONLY</text>
-      <g transform="translate(28,52)">
-        <rect class="box" width="190" height="92" rx="10"/>
-        <g transform="translate(16,22)"><rect class="cam" width="30" height="20" rx="4"/><rect class="cam" x="36" width="30" height="20" rx="4"/><rect class="cam" y="26" width="30" height="20" rx="4"/><rect class="cam" x="36" y="26" width="30" height="20" rx="4"/></g>
-        <text class="t" x="96" y="34">4 cameras</text><text class="s" x="96" y="54">broadcast, side,</text><text class="s" x="96" y="70">2 player cams</text>
-      </g>
-      <line x1="226" y1="98" x2="262" y2="98" stroke="#4a525c" stroke-width="1.6" marker-end="url(#ar)"/>
-      <g transform="translate(268,52)">
-        <rect class="box" width="300" height="92" rx="10"/>
-        <text class="t" x="16" y="30">Physics fit over every view</text>
-        <text class="s" x="16" y="52">shuttle under gravity + drag, sparse hits,</text>
-        <text class="s" x="16" y="70">bodies and rackets placed by all cameras</text>
-      </g>
-      <line x1="576" y1="98" x2="612" y2="98" stroke="#4a525c" stroke-width="1.6" marker-end="url(#ar)"/>
-      <g transform="translate(618,52)">
-        <rect class="box" width="314" height="92" rx="10"/>
-        <text class="t" x="16" y="30">3D labels on every frame</text>
-        <text class="s" x="16" y="52">shuttle, bodies, racket direction, hits;</text>
-        <text class="s" x="16" y="70">no manual 3D annotation</text>
-      </g>
-      <path d="M775 150 L 775 210" stroke="#4a525c" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
-      <text class="s" x="786" y="186">trains</text>
-      <rect x="10" y="198" width="940" height="150" rx="14" fill="url(#sg)"/>
-      <text class="k" x="28" y="224">STUDENT · WHAT RUNS AT TEST TIME</text>
-      <g transform="translate(28,238)">
-        <rect class="box" width="190" height="92" rx="10"/>
-        <rect class="cam" x="16" y="32" width="44" height="28" rx="5"/>
-        <text class="t" x="72" y="34">Broadcast</text><text class="s" x="72" y="54">one camera,</text><text class="s" x="72" y="70">2D detections only</text>
-      </g>
-      <line x1="226" y1="284" x2="262" y2="284" stroke="#4a525c" stroke-width="1.6" marker-end="url(#ar)"/>
-      <g transform="translate(268,238)">
-        <rect class="box" width="300" height="92" rx="10"/>
-        <text class="t" x="16" y="30">Rays → transformer (6.6M)</text>
-        <text class="s" x="16" y="52">9 tokens per frame: 4 players, shuttle,</text>
-        <text class="s" x="16" y="70">4 rackets; attention over time and entities</text>
-      </g>
-      <line x1="576" y1="284" x2="612" y2="284" stroke="#4a525c" stroke-width="1.6" marker-end="url(#ar)"/>
-      <g transform="translate(618,238)">
-        <rect class="box" width="314" height="92" rx="10"/>
-        <text class="t" x="16" y="30">The rally in 3D, in metres</text>
-        <text class="s" x="16" y="52">24 SMPL joints per player, rackets,</text>
-        <text class="s" x="16" y="70">the shuttle in every frame, hits</text>
-      </g>
-    </svg>
-    <figcaption><b>Teacher&ndash;student distillation.</b> Where two far-apart cameras both see the shuttle or a player,
-      3D is easy. The hard frames are the rest: a player hidden from the side view, a fast shuttle lost by both wide
-      views. The teacher recovers them offline with physics and the close-up player cameras. The student learns from
-      its labels while only ever seeing the broadcast view's detectors: BirdsCourt (court and camera),
-      TrackNetV3 (shuttle), YOLOv8-pose (players) and YOLOv8 (rackets).</figcaption>
-  </figure>
+  <div class="two">
+    <div>
+      <p><b>Four synchronised cameras.</b> CCTV films many matches with a broadcast camera, a fixed side camera and two
+        player cameras that follow one half of the court each. About 12 hours of each feed give 1,744 rally clips
+        (5.6 hours of broadcast footage); 393 rallies from held-out matches are kept for testing.</p>
+      <p><b>A teacher that sees every view.</b> Offline, the teacher triangulates players and the shuttle where two
+        cameras see them, self-calibrates the moving player cameras from the players' keypoints, finds hits with an
+        audio-visual detector, and fits physically consistent shuttle flights, bodies and rackets to all four views at
+        once. This turns 1,308 rallies into 3D labels without manual 3D annotation.</p>
+    </div>
+    <figure class="paperfig" style="margin:0"><img src="assets/camera.png" alt="The four views in CCTV's multi-angle footage" loading="lazy"></figure>
+  </div>
+  <p><b>A student that sees only the broadcast.</b> Each 2D detection becomes a ray from the calibrated broadcast
+    camera. Nine tokens per frame (four players, the shuttle, four rackets) pass through six transformer blocks that
+    alternate attention over time and across tokens, and heads decode bones, racket direction, shuttle depth and hits.
+    The student trains on the teacher's labels, on its own detections in the broadcast and side views, and on physics
+    terms that need no labels; randomly placed virtual cameras teach it viewpoints beyond the broadcast one.</p>
+  </div>
+  <figure class="paperfig wide-fig"><img src="assets/overview.png" alt="Overview of the training and inference pipeline" loading="lazy">
+    <figcaption style="text-align:center"><b>Overview of the training and inference pipeline.</b> The multi-view
+      teacher generates 3D supervision from synchronized venue footage. The student uses broadcast-view detections
+      during both training and inference.</figcaption></figure>
+  <div class="narrow">
   </div>
   <div class="wide method-viewer">
     <div class="frame"><iframe src="viewer/?mode=teacher&amp;embed=1" title="Teacher viewer" loading="lazy" allow="fullscreen"></iframe></div>
@@ -234,10 +191,14 @@
   <div class="narrow">
     <p class="caption" style="text-align:left;max-width:none">Error in cm: distance from the predicted 3D point to the
       second camera's sight-line through its own detection; median over rallies, &plusmn; half the 95% bootstrap
-      interval. Cov.: share of reference points a method places. Every method gets the same detectors and calibration.
+      interval. Cov.: share of reference points a method places. TRAM uses our player boxes and calibrated focal length; GVHMR runs its own tracker with our calibrated intrinsics; MonoTrack and FreeTrack use our TrackNet detections, calibration and hit times. With its feet snapped to the court floor, TRAM reaches 13.9&nbsp;cm on CCTV and 23.4&nbsp;cm on DroneData.
       <i>Zero-shot</i> never sees DroneData; <i>+ DroneData</i> then adapts without labels, from the back and top drone
       footage of five other DroneData matches (2D detections and physics only).</p>
   </div>
+  <figure class="paperfig bordered wide-fig"><img src="assets/reproj_combined.png" alt="Cross-view reprojection of shuttle trajectories and player poses" loading="lazy">
+    <figcaption style="text-align:center"><b>Cross-view reprojection</b> of shuttle trajectories (left) and player poses
+      (right), shown on separate examples. The first column in each panel shows the 2D detections. The CCTV side view and
+      DroneData top view are held out at inference. Below: the same comparison, interactive.</figcaption></figure>
   <div class="wide reproj">
     <h3 class="reproj-h">Shuttle</h3>
     <div class="frame"><iframe src="reproj/?embed=1&amp;show=shuttle" title="Shuttle, reprojected into the held-out camera" loading="lazy" allow="fullscreen"></iframe></div>
@@ -274,6 +235,29 @@
 
 <section class="container">
   <div class="narrow">
+    <h3>Video question answering</h3>
+    <p>Written out as text, the reconstruction helps language models answer multiple-choice questions about a rally
+      (FineBadminton's FBBench, 2,330 questions; chance 25%). Each input is the same clip as video, as 2D detections in
+      image coordinates, or as Birdseye's 3D in court coordinates.</p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>model</th><th>none</th><th>video</th><th>2D</th><th>Birdseye 3D</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Qwen2.5-VL-7B, fine-tuned</td><td>26.6</td><td>31.9</td><td>39.2</td><td><b>56.0</b></td></tr>
+          <tr><td>Qwen3.5-9B, fine-tuned</td><td>25.3</td><td>57.7</td><td>47.6</td><td><b>68.3</b></td></tr>
+          <tr><td>Gemini 3.8 Flash, zero-shot</td><td>40.2</td><td>68.7</td><td>62.8</td><td><b>77.1</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption" style="text-align:left;max-width:none">Accuracy (%). <i>None</i> gives only the question and
+      options. The fine-tuned models train on 11,000 generated questions from separate matches.</p>
+  </div>
+</section>
+
+<section class="container">
+  <div class="narrow">
   <h2>Limitations</h2>
   <ul class="lim">
     <li>The held-out broadcast matches come from the same two tournaments as the training matches: new players and
@@ -290,11 +274,10 @@
 <section class="container">
   <div class="narrow">
   <h2>BibTeX</h2>
-  <pre>@article{birdseye2026,
-  title   = {Birdseye: Physics-Grounded 3D Reconstruction of Badminton Rallies
-             and Video Understanding from Monocular Badminton Video},
+  <pre>@article{zhang2026birdseye,
+  title   = {Birdseye: Full 3D Rally Reconstruction from Monocular Badminton Video},
   author  = {Zhang, Ciro},
-  journal = {Under review},
+  journal = {arXiv preprint},
   year    = {2026}
 }</pre>
   </div>
