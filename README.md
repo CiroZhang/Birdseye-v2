@@ -4,7 +4,6 @@
 
 [![Project page](https://img.shields.io/badge/Project-Page-1d6b4c?style=for-the-badge)](https://cirozhang.github.io/Birdseye-v2/)
 [![Interactive 3D viewer](https://img.shields.io/badge/Interactive-3D%20Viewer-2563eb?style=for-the-badge)](https://cirozhang.github.io/Birdseye-v2/viewer/)
-[![Paper](https://img.shields.io/badge/Paper-arXiv%20(coming)-b31b1b?style=for-the-badge)](#citation)
 [![License: MIT](https://img.shields.io/badge/License-MIT-555555?style=for-the-badge)](LICENSE)
 
 <a href="https://cirozhang.github.io/Birdseye-v2/viewer/"><img src="assets/example.png" alt="A Birdseye reconstruction in the interactive viewer, next to the broadcast video and the network's input" width="100%"></a>
